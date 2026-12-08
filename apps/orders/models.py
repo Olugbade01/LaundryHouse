@@ -34,6 +34,18 @@ class OrderQuerySet(models.QuerySet):
             net_paid=Coalesce(Subquery(paid, output_field=MONEY), Value(Decimal("0.00")))
         ).annotate(balance=F("total") - F("net_paid"))
 
+    def with_item_counts(self):
+        """Adds `items_in` (brought in), `items_collected` and `items_undelivered`."""
+        brought = (OrderItem.objects.filter(order=OuterRef("pk")).values("order")
+                   .annotate(s=Sum("quantity")).values("s"))
+        taken = (CollectionLine.objects.filter(collection__order=OuterRef("pk")).values("collection__order")
+                 .annotate(s=Sum("quantity")).values("s"))
+        count = models.IntegerField()
+        return self.annotate(
+            items_in=Coalesce(Subquery(brought, output_field=count), Value(0)),
+            items_collected=Coalesce(Subquery(taken, output_field=count), Value(0)),
+        ).annotate(items_undelivered=F("items_in") - F("items_collected"))
+
 
 class Order(models.Model):
     class Status(models.TextChoices):
@@ -87,6 +99,16 @@ class Order(models.Model):
         return result or Decimal("0.00")
 
 
+class OrderItemQuerySet(models.QuerySet):
+    def with_collected(self):
+        """Adds `collected` (handed over so far) and `remaining` (= quantity - collected)."""
+        collected = (CollectionLine.objects.filter(order_item=OuterRef("pk")).values("order_item")
+                     .annotate(s=Sum("quantity")).values("s"))
+        return self.annotate(
+            collected=Coalesce(Subquery(collected, output_field=models.IntegerField()), Value(0))
+        ).annotate(remaining=F("quantity") - F("collected"))
+
+
 class OrderItem(models.Model):
     order = models.ForeignKey(Order, on_delete=models.PROTECT, related_name="items")
     service = models.ForeignKey("catalog.Service", on_delete=models.PROTECT, related_name="+")
@@ -94,6 +116,8 @@ class OrderItem(models.Model):
     quantity = models.PositiveIntegerField()
     # Copied from the catalog by the server when the item is added. Never from a form.
     unit_price = money_field()
+
+    objects = OrderItemQuerySet.as_manager()
 
     class Meta:
         ordering = ["id"]
@@ -127,3 +151,57 @@ class OrderStatusHistory(AppendOnlyModel):
 
     def __str__(self):
         return f"{self.order}: {self.from_status or 'new'} -> {self.to_status}"
+
+
+class CollectionApproval(AppendOnlyModel):
+    """
+    The owner allows ONE hand-over while money is still owed. Permanent record.
+    It is used up by the hand-over that points to it, and stops being valid if the
+    balance has gone up since it was given.
+    """
+
+    order = models.ForeignKey(Order, on_delete=models.PROTECT, related_name="collection_approvals")
+    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    balance_at_approval = money_field()
+    reason = models.CharField(max_length=300)
+    approved_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-approved_at", "-id"]
+
+    def __str__(self):
+        return f"{self.order}: collection approved with {self.balance_at_approval} owed"
+
+
+class Collection(AppendOnlyModel):
+    """One hand-over of items to the customer. Permanent record."""
+
+    order = models.ForeignKey(Order, on_delete=models.PROTECT, related_name="collections")
+    handed_over_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    collected_by_name = models.CharField(max_length=150, help_text="Who took the items")
+    collected_at = models.DateTimeField(default=timezone.now)
+    note = models.CharField(max_length=300, blank=True)
+    # Set when this hand-over happened with money owed. One approval covers one hand-over.
+    approval = models.OneToOneField(CollectionApproval, null=True, blank=True, on_delete=models.PROTECT,
+                                    related_name="used_by")
+
+    class Meta:
+        ordering = ["collected_at", "id"]
+
+    def __str__(self):
+        return f"{self.order}: hand-over {self.collected_at:%Y-%m-%d %H:%M}"
+
+
+class CollectionLine(AppendOnlyModel):
+    collection = models.ForeignKey(Collection, on_delete=models.PROTECT, related_name="lines")
+    order_item = models.ForeignKey(OrderItem, on_delete=models.PROTECT, related_name="collection_lines")
+    quantity = models.PositiveIntegerField()
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(quantity__gte=1), name="collection_line_at_least_one"),
+        ]
+
+    def __str__(self):
+        return f"{self.quantity} x {self.order_item.service}"

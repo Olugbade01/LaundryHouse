@@ -24,7 +24,7 @@
         <span>{{ order.customer_name }} · {{ order.customer_phone|phone_display }}{% if order.is_guest %} · guest{% endif %}</span>
         <span>{{ order.total|naira }}{% if order.balance > 0 %} · <span class="text-danger">owes {{ order.balance|naira }}</span>{% endif %}</span>
       </div>
-      <div class="small text-muted">{{ order.created_at|date:"j M Y, H:i" }}</div>
+      <div class="small text-muted">{{ order.created_at|date:"j M Y, H:i" }} · {{ order.items_collected }} of {{ order.items_in }} items collected</div>
     </a>
   {% empty %}
     <p class="text-muted">No orders yet.</p>

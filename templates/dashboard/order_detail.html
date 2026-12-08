@@ -19,6 +19,7 @@
     </div></div>
 
     <div class="d-flex flex-wrap gap-2 mb-3">
+      {% if items_remaining and order.status != 'cancelled' and order.status != 'collected' %}<a class="btn btn-success" href="{% url 'dashboard:collect' order.order_number %}">Hand over items</a>{% endif %}
       <a class="btn btn-outline-secondary" href="{% url 'dashboard:order_ticket' order.order_number %}">Drop-off ticket</a>
       {% if can_cancel %}<a class="btn btn-outline-danger" href="{% url 'dashboard:order_cancel' order.order_number %}">Cancel order</a>{% endif %}
     </div>
@@ -92,12 +93,13 @@
       <h2 class="h6 text-muted">Items</h2>
       <div class="table-responsive">
         <table class="table table-sm align-middle">
-          <thead><tr><th>Item</th><th class="text-end">Qty</th><th class="text-end">Price</th><th class="text-end">Total</th>{% if can_edit_items %}<th></th>{% endif %}</tr></thead>
+          <thead><tr><th>Item</th><th class="text-end">Qty</th><th class="text-end">Collected</th><th class="text-end">Price</th><th class="text-end">Total</th>{% if can_edit_items %}<th></th>{% endif %}</tr></thead>
           <tbody>
           {% for item in items %}
             <tr>
               <td>{{ item.service.name }}{% if item.description %}<div class="small text-muted">{{ item.description }}</div>{% endif %}</td>
               <td class="text-end">{{ item.quantity }}</td>
+              <td class="text-end {% if item.remaining %}text-danger{% else %}text-success{% endif %}">{{ item.collected }}</td>
               <td class="text-end">{{ item.unit_price|naira }}</td>
               <td class="text-end">{{ item.line_total|naira }}</td>
               {% if can_edit_items %}
@@ -112,7 +114,7 @@
             </tr>
           {% endfor %}
           </tbody>
-          <tfoot><tr><th colspan="3">Total</th><th class="text-end">{{ order.total|naira }}</th>{% if can_edit_items %}<th></th>{% endif %}</tr></tfoot>
+          <tfoot><tr><th colspan="4">Total{% if items_remaining %} <span class="fw-normal text-danger small">({{ items_remaining }} not yet collected)</span>{% endif %}</th><th class="text-end">{{ order.total|naira }}</th>{% if can_edit_items %}<th></th>{% endif %}</tr></tfoot>
         </table>
       </div>
 
@@ -125,6 +127,21 @@
       </form>
       {% endif %}
     </div></div>
+
+    {% if collections %}
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="h6 text-muted">Hand-overs</h2>
+      <ul class="list-unstyled mb-0 small">
+        {% for c in collections %}
+          <li class="mb-2">{{ c.collected_at|date:"j M Y, H:i" }}: to <strong>{{ c.collected_by_name }}</strong> by {{ c.handed_over_by.full_name }}
+            <div>{% for line in c.lines.all %}{{ line.quantity }} × {{ line.order_item.service.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>
+            {% if c.approval %}<div class="text-warning-emphasis">Approved by {{ c.approval.approved_by.full_name }} with {{ c.approval.balance_at_approval|naira }} owed: {{ c.approval.reason }}</div>{% endif %}
+            {% if c.note %}<div>{{ c.note }}</div>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </div></div>
+    {% endif %}
 
     <div class="card"><div class="card-body">
       <h2 class="h6 text-muted">Status history</h2>

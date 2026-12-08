@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% load core_tags %}
+{% block title %}Approve collection | {{ block.super }}{% endblock %}
+{% block content %}
+<div class="form-narrow">
+  <h1 class="h4 mb-3">Allow collection before payment</h1>
+  <p>{{ order.order_number }}: {{ order.balance|naira }} is still owed.</p>
+  <p class="small text-muted">This allows one hand-over. It's recorded with your name and reason.
+     If the balance goes up before the hand-over, the approval no longer applies.</p>
+  <form method="post">{% csrf_token %}
+    {% include "includes/form_fields.html" %}
+    <button class="btn btn-warning" type="submit">Approve</button>
+  </form>
+  <p class="mt-3 text-center"><a href="{% url 'dashboard:collect' order.order_number %}">Back</a></p>
+</div>
+{% endblock %}

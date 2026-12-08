@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Order, OrderItem, OrderStatusHistory
+from .models import Collection, CollectionApproval, CollectionLine, Order, OrderItem, OrderStatusHistory
 
 
 class ReadOnlyAdmin(admin.ModelAdmin):
@@ -39,4 +39,21 @@ class OrderAdmin(ReadOnlyAdmin):
 @admin.register(OrderStatusHistory)
 class OrderStatusHistoryAdmin(ReadOnlyAdmin):
     list_display = ["changed_at", "order", "from_status", "to_status", "changed_by", "note"]
+    search_fields = ["order__order_number"]
+
+
+class CollectionLineInline(ItemInline):
+    model = CollectionLine
+
+
+@admin.register(Collection)
+class CollectionAdmin(ReadOnlyAdmin):
+    list_display = ["collected_at", "order", "collected_by_name", "handed_over_by", "approval"]
+    search_fields = ["order__order_number", "collected_by_name"]
+    inlines = [CollectionLineInline]
+
+
+@admin.register(CollectionApproval)
+class CollectionApprovalAdmin(ReadOnlyAdmin):
+    list_display = ["approved_at", "order", "balance_at_approval", "approved_by", "reason"]
     search_fields = ["order__order_number"]

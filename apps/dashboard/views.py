@@ -32,7 +32,7 @@ def _get_order(number):
 @staff_required
 def order_list(request):
     filter_form = forms.OrderFilterForm(request.GET or None)
-    qs = Order.objects.with_balance().select_related("customer")
+    qs = Order.objects.with_balance().with_item_counts().select_related("customer")
     if filter_form.is_valid() and filter_form.cleaned_data["status"]:
         qs = qs.filter(status=filter_form.cleaned_data["status"])
     return render(request, "dashboard/order_list.html", {"orders": qs[:100], "filter_form": filter_form})
@@ -66,9 +66,13 @@ def order_new(request):
 def order_detail(request, number):
     order = _get_order(number)
     next_statuses = orders.allowed_next_statuses(order)
+    items = order.items.with_collected().select_related("service")
     return render(request, "dashboard/order_detail.html", {
         "order": order,
-        "items": order.items.select_related("service"),
+        "items": items,
+        "items_remaining": sum(i.remaining for i in items),
+        "collections": order.collections.select_related("handed_over_by", "approval__approved_by")
+                                         .prefetch_related("lines__order_item__service"),
         "history": order.status_history.select_related("changed_by"),
         "can_edit_items": orders.can_edit_items(request.user, order),
         "add_item_form": forms.AddItemForm(),
@@ -169,6 +173,45 @@ def order_ticket(request, number):
     order = _get_order(number)
     return render(request, "dashboard/order_ticket.html",
                   {"order": order, "items": order.items.select_related("service")})
+
+
+# ---------- Collection ----------
+
+@staff_required
+def collect(request, number):
+    order = _get_order(number)
+    items = order.items.with_collected().select_related("service")
+    form = forms.CollectForm(request.POST or None, items=items,
+                             initial={"collected_by_name": order.customer_name})
+    if request.method == "POST" and form.is_valid():
+        try:
+            orders.collect_items(request.user, order, quantities=form.quantities(),
+                                 collected_by_name=form.cleaned_data["collected_by_name"],
+                                 note=form.cleaned_data["note"], request=request)
+        except ValidationError as exc:
+            form.add_error(None, _errors(exc))
+        else:
+            messages.success(request, "Hand-over recorded.")
+            return redirect("dashboard:order_detail", number=number)
+    return render(request, "dashboard/collect.html", {
+        "order": order, "form": form, "approval": orders.usable_approval(order),
+        "can_approve": request.user.has_perm("accounts.approve_collection_with_balance"),
+    })
+
+
+@owner_required
+def collection_approve(request, number):
+    order = _get_order(number)
+    form = forms.ApprovalForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            orders.approve_collection(request.user, order, form.cleaned_data["reason"], request=request)
+        except ValidationError as exc:
+            form.add_error(None, _errors(exc))
+        else:
+            messages.success(request, "Approved. Staff can now hand over items once.")
+            return redirect("dashboard:collect", number=number)
+    return render(request, "dashboard/collection_approve.html", {"order": order, "form": form})
 
 
 # ---------- Money ----------

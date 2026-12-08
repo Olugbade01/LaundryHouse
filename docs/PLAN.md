@@ -36,8 +36,8 @@ a public website, a customer portal, and a staff/owner dashboard.
 - **Order**: order_number, customer (nullable FK User), customer_name, customer_phone (stored once, normalised to +234…), customer_email, status, created_by, channel, branch (nullable), created_at, notes.
 - **OrderItem**: order, service, description, quantity, unit_price (copied from catalog server-side).
 - **OrderStatusHistory** (append-only): order, from_status, to_status, changed_by, changed_at, note.
-- **Collection**: order, handed_over_by, collected_by_name, collected_at, note.
-- **CollectionLine**: collection, order_item, quantity.
+- **Collection** (append-only): order, handed_over_by, collected_by_name, collected_at, note, approval (one-to-one, nullable).
+- **CollectionLine** (append-only): collection, order_item, quantity.
 - **CollectionApproval** (append-only): order, approved_by (owner), balance_at_approval, reason, approved_at. Covers one hand-over.
 - **Transaction** (append-only ledger): order, type (payment/refund/reversal), signed amount,
   method (cash/bank_transfer/pos; online later), reference, recorded_by, recorded_at, reason, reverses (FK).
@@ -65,7 +65,9 @@ a public website, a customer portal, and a staff/owner dashboard.
 - Collection: refused unless balance is ₦0.00 or an owner CollectionApproval exists (recorded).
   Cannot collect more than outstanding. When everything is collected, status changes to
   Delivered/Collected automatically (history row by the handing-over staff, noted as automatic).
-- Cancellation: Owner only, and only when net paid = ₦0.00 (refund/reverse first).
+- Cancellation: Owner only, and only when net paid = ₦0.00 (refund/reverse first) and nothing has been handed over.
+- Collection can happen at any open status (Received, Processing, Ready). An owner approval lapses if the balance
+  rises after it was given. Item quantities can't drop below what was handed over; collected items can't be removed.
 - Documents: drop-off ticket (uses order number), payment receipt, refund slip clearly labelled
   "Refund". Reversals get no slip. Printable and on screen.
 - Sign-up: name, email, optional phone, password. A 6-digit email code (15 min, 5 tries, hashed, a new code replaces the old)

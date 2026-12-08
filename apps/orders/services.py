@@ -10,11 +10,12 @@ from django.db import transaction
 from apps.accounts.roles import is_shop_staff
 from apps.audit.services import record
 from apps.catalog.models import Service
+from apps.core.money import format_naira
 from apps.core.numbers import ORDER, format_order_number, next_number
 from apps.core.phones import normalize_phone
 from apps.finance.queries import has_any_payment, net_paid
 
-from .models import Order, OrderItem, OrderStatusHistory
+from .models import Collection, CollectionApproval, CollectionLine, Order, OrderItem, OrderStatusHistory
 
 S = Order.Status
 
@@ -147,6 +148,10 @@ def update_item(user, item, *, quantity, description, request=None):
     item = OrderItem.objects.get(pk=item.pk, order=order)
     if int(quantity) < 1:
         raise ValidationError("Quantity must be at least 1.")
+    collected = _collected(item)
+    if int(quantity) < collected:
+        raise ValidationError(f"{collected} of this item were already handed over, so the quantity "
+                              f"can't be less than {collected}.")
     before = {"quantity": item.quantity, "description": item.description}
     item.quantity, item.description = int(quantity), (description or "").strip()
     item.save(update_fields=["quantity", "description"])
@@ -164,6 +169,8 @@ def remove_item(user, item, request=None):
     item = OrderItem.objects.get(pk=item.pk, order=order)
     if order.items.count() == 1:
         raise ValidationError("An order needs at least one item. Cancel the order instead.")
+    if _collected(item):
+        raise ValidationError("Some of this item were already handed over, so it can't be removed.")
     details = {"item": item.pk, "service": item.service.name, "quantity": item.quantity,
                "unit_price": str(item.unit_price)}
     item.delete()
@@ -197,8 +204,105 @@ def cancel_order(user, order, reason, request=None):
         raise ValidationError("Give a reason for cancelling.")
     if net_paid(order) != 0:
         raise ValidationError("Refund or reverse the payments on this order before cancelling it.")
+    if order.collections.exists():
+        raise ValidationError("Items on this order were already handed over, so it can't be cancelled.")
     from_status = order.status
     _set_status(order, S.CANCELLED, user, reason.strip())
     record("order.cancel", actor=user, obj=order, details={"from": from_status, "reason": reason.strip()},
            request=request)
     return order
+
+
+# ---------- Collection (handing items back to the customer) ----------
+
+def _collected(item):
+    return OrderItem.objects.with_collected().get(pk=item.pk).collected
+
+
+def _balance(order):
+    return order.get_total() - net_paid(order)
+
+
+def usable_approval(order):
+    """
+    The owner's approval to hand over items while money is owed, if there is one that is
+    unused and the balance hasn't gone up since it was given.
+    """
+    approval = order.collection_approvals.filter(used_by__isnull=True).first()
+    if approval and _balance(order) <= approval.balance_at_approval:
+        return approval
+    return None
+
+
+@transaction.atomic
+def approve_collection(user, order, reason, request=None):
+    """Owner only: allow one hand-over while money is still owed."""
+    if not user.has_perm("accounts.approve_collection_with_balance"):
+        raise PermissionDenied("Only the owner can approve collection while money is owed.")
+    order = _lock(order)
+    if order.status in CLOSED:
+        raise ValidationError(f"This order is already {order.get_status_display().lower()}.")
+    balance = _balance(order)
+    if balance <= 0:
+        raise ValidationError("Nothing is owed, so no approval is needed.")
+    if not (reason or "").strip():
+        raise ValidationError("Give a reason for allowing collection before payment.")
+    approval = CollectionApproval.objects.create(order=order, approved_by=user, balance_at_approval=balance,
+                                                 reason=reason.strip())
+    record("order.collection_approved", actor=user, obj=order,
+           details={"approval": approval.pk, "balance": str(balance), "reason": reason.strip()}, request=request)
+    return approval
+
+
+@transaction.atomic
+def collect_items(user, order, *, quantities, collected_by_name, note="", request=None):
+    """
+    Record a hand-over. `quantities` maps order item id -> how many are taken now.
+    Refused while money is owed, unless the owner has approved this hand-over.
+    When every item has been collected, the status becomes Delivered/Collected automatically.
+    """
+    _require_staff(user)
+    order = _lock(order)
+    if order.status in CLOSED:
+        raise ValidationError(f"This order is {order.get_status_display().lower()}.")
+    if not (collected_by_name or "").strip():
+        raise ValidationError("Enter the name of the person collecting.")
+
+    items = {item.pk: item for item in order.items.with_collected()}
+    lines = []
+    for item_id, qty in quantities.items():
+        qty = int(qty or 0)
+        if qty == 0:
+            continue
+        item = items.get(int(item_id))
+        if item is None:
+            raise ValidationError("That item is not on this order.")
+        if qty < 0 or qty > item.remaining:
+            raise ValidationError(f"{item.service.name}: you can hand over at most {item.remaining}.")
+        lines.append((item, qty))
+    if not lines:
+        raise ValidationError("Enter how many of each item are being collected.")
+
+    approval = None
+    balance = _balance(order)
+    if balance > 0:
+        approval = usable_approval(order)
+        if approval is None:
+            raise ValidationError(f"{format_naira(balance)} is still owed. Items can be collected once "
+                                  "it is paid, or if the owner approves.")
+
+    collection = Collection.objects.create(order=order, handed_over_by=user, approval=approval,
+                                           collected_by_name=collected_by_name.strip(), note=(note or "").strip())
+    for item, qty in lines:
+        CollectionLine.objects.create(collection=collection, order_item=item, quantity=qty)
+    record("order.collect", actor=user, obj=order,
+           details={"collection": collection.pk, "lines": {str(i.pk): q for i, q in lines},
+                    "with_approval": approval.pk if approval else None}, request=request)
+
+    # Everything handed over? Then the order is done.
+    if not order.items.with_collected().filter(remaining__gt=0).exists():
+        from_status = order.status
+        _set_status(order, S.COLLECTED, user, "Automatic: all items collected")
+        record("order.status", actor=user, obj=order,
+               details={"from": from_status, "to": S.COLLECTED, "automatic": True}, request=request)
+    return collection

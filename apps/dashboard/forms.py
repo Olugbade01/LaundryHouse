@@ -138,3 +138,33 @@ class RefundForm(forms.Form):
 
 class ReversalForm(forms.Form):
     reason = forms.CharField(max_length=300, widget=forms.Textarea(attrs={"rows": 2}))
+
+
+# ---------- Collection ----------
+
+class CollectForm(forms.Form):
+    """One number box per item still to be collected (fields are built from the order's items)."""
+
+    collected_by_name = forms.CharField(max_length=150, label="Collected by",
+                                        help_text="Name of the person taking the items")
+    note = forms.CharField(max_length=300, required=False)
+
+    def __init__(self, *args, items, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.items = [i for i in items if i.remaining > 0]
+        for item in self.items:
+            self.fields[f"qty_{item.pk}"] = forms.IntegerField(
+                min_value=0, max_value=item.remaining, initial=item.remaining, required=False,
+                label=f"{item.service.name}{f' ({item.description})' if item.description else ''}",
+                help_text=f"{item.remaining} of {item.quantity} still here")
+
+    def item_fields(self):
+        return [self[f"qty_{item.pk}"] for item in self.items]
+
+    def quantities(self):
+        return {item.pk: self.cleaned_data.get(f"qty_{item.pk}") or 0 for item in self.items}
+
+
+class ApprovalForm(forms.Form):
+    reason = forms.CharField(max_length=300, widget=forms.Textarea(attrs={"rows": 2}),
+                             help_text="Why the customer may take items before paying in full")

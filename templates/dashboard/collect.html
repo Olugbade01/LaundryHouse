@@ -1,0 +1,44 @@
+{% extends "base.html" %}{% load core_tags %}
+{% block title %}Hand over {{ order.order_number }} | {{ block.super }}{% endblock %}
+{% block content %}
+<div class="form-narrow">
+  <h1 class="h4 mb-3">Hand over items: {{ order.order_number }}</h1>
+
+  {% if order.balance > 0 %}
+    {% if approval %}
+      <div class="alert alert-warning">{{ order.balance|naira }} is still owed, but the owner approved this hand-over:
+        "{{ approval.reason }}"</div>
+    {% else %}
+      <div class="alert alert-danger">
+        {{ order.balance|naira }} is still owed. Record the payment first.
+        {% if can_approve %}<div class="mt-2"><a class="btn btn-sm btn-outline-dark" href="{% url 'dashboard:collection_approve' order.order_number %}">Approve collection anyway</a></div>
+        {% else %}Only the owner can allow collection before payment.{% endif %}
+      </div>
+    {% endif %}
+  {% endif %}
+
+  <form method="post">{% csrf_token %}
+    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+    <h2 class="h6">How many of each are being taken now?</h2>
+    {% for field in form.item_fields %}
+      <div class="mb-2 row g-2 align-items-center">
+        <label class="col-8 col-form-label" for="{{ field.id_for_label }}">{{ field.label }}
+          <div class="small text-muted">{{ field.help_text }}</div></label>
+        <div class="col-4">{{ field|with_class:"form-control" }}</div>
+        {% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+    {% endfor %}
+    <div class="mb-3 mt-3">
+      <label class="form-label" for="{{ form.collected_by_name.id_for_label }}">{{ form.collected_by_name.label }}</label>
+      {{ form.collected_by_name|with_class:"form-control" }}
+      <div class="form-text">{{ form.collected_by_name.help_text }}</div>
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="{{ form.note.id_for_label }}">Note (optional)</label>
+      {{ form.note|with_class:"form-control" }}
+    </div>
+    <button class="btn btn-primary" type="submit">Record hand-over</button>
+  </form>
+  <p class="mt-3 text-center"><a href="{% url 'dashboard:order_detail' order.order_number %}">Back to order</a></p>
+</div>
+{% endblock %}
