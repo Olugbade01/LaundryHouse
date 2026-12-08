@@ -1,0 +1,97 @@
+# Adewumi LaundryHouse: Approved Plan
+
+Approved by the owner on 2026-12-07. This is the source of truth for business rules.
+If code and this document disagree, ask before changing either.
+
+## Product
+One Django + PostgreSQL app with three parts sharing one database:
+a public website, a customer portal, and a staff/owner dashboard.
+
+## Apps (inside `apps/`)
+| App | Holds |
+|---|---|
+| core | Counters (gap-free numbers), ₦ money formatting, optional Branch, rate-limit helper, base templates |
+| accounts | Custom User (email login), Owner/Staff roles, email verification, password reset, guest-order linking |
+| catalog | Services and prices, PriceChange history |
+| orders | Order, OrderItem, OrderStatusHistory, Collection, CollectionLine, CollectionApproval |
+| finance | Transaction (ledger), Receipt, balance queries |
+| audit | AuditLog |
+| notifications | In-app Notification + email |
+| website | Public pages |
+| portal | Customer area, guest order tracking |
+| dashboard | Staff and owner screens |
+| importer | Historical record import (only if needed) |
+
+## Data model
+- **Counter**: name, next_value. Locked with `select_for_update` when issuing. Gap-free, never resets.
+  Orders `ALH-000123`; receipts and refund slips share `ALH-R-000123`.
+- **Branch**: one row for now; `Order.branch` is optional.
+- **User**: email (unique, login), phone (normalised, stored but NOT used for login), full_name,
+  email_verified_at, phone_verified_at. Roles via Groups: Owner, Staff.
+- **VerificationCode**: user, channel, code_hash, expires_at, used_at, attempts.
+- **GuestLinkRequest**: user, order, match_type (email/phone), status
+  (awaiting_customer → awaiting_staff → linked / rejected), customer_confirmed_at, reviewed_by, reviewed_at.
+- **Service**: name, category, pricing_unit (per item in v1), current_price, is_active.
+- **PriceChange** (append-only): service, old_price, new_price, changed_by, changed_at, reason.
+- **Order**: order_number, customer (nullable FK User), customer_name, customer_phone,
+  customer_phone_normalized, customer_email, status, created_by, channel, branch (nullable), created_at, notes.
+- **OrderItem**: order, service, description, quantity, unit_price (copied from catalog server-side).
+- **OrderStatusHistory** (append-only): order, from_status, to_status, changed_by, changed_at, note.
+- **Collection**: order, handed_over_by, collected_by_name, collected_at, note.
+- **CollectionLine**: collection, order_item, quantity.
+- **CollectionApproval** (append-only): order, approved_by (owner), balance_at_approval, reason, approved_at. Covers one hand-over.
+- **Transaction** (append-only ledger): order, type (payment/refund/reversal), signed amount,
+  method (cash/bank_transfer/pos; online later), reference, recorded_by, recorded_at, reason, reverses (FK).
+- **Receipt**: receipt_number, transaction (one-to-one), kind (payment/refund), issued_at, issued_by.
+- **Notification**: user, order, message, created_at, read_at.
+- **AuditLog** (append-only): actor, action, object_type, object_id, details (JSON), ip_address, created_at.
+
+## Business rules
+- Order statuses: Received, Processing, Ready for collection, Delivered/Collected, Cancelled.
+  Every change goes through one service function that writes OrderStatusHistory.
+- Every order stores customer name + phone, guest or not.
+- Totals and balances are **always calculated, never stored or typed**:
+  total = Σ(quantity × unit_price); net paid = Σ(transaction.amount); balance = total − net paid.
+- Financial records are never edited or deleted (enforced in model, admin, and a DB trigger).
+  Mistakes are fixed by a reversal entry plus a new correct entry.
+- Overpayment is refused (order row locked during the check).
+- Refunds, reversals, cancellations, price changes: **Owner only**, reason required.
+- Item edits: Staff may edit until any payment transaction exists; after that Owner only,
+  even if the payment was later reversed. Edits after payment are audit-logged.
+- Collection: refused unless balance is ₦0.00 or an owner CollectionApproval exists (recorded).
+  Cannot collect more than outstanding. When everything is collected, status changes to
+  Delivered/Collected automatically (history row by the handing-over staff, noted as automatic).
+- Cancellation: Owner only, and only when net paid = ₦0.00 (refund/reverse first).
+- Documents: drop-off ticket (uses order number), payment receipt, refund slip clearly labelled
+  "Refund". Reversals get no slip. Printable and on screen.
+- Login: **verified email only**. Phone login is off until SMS verification exists.
+- Guest tracking: order number + phone, rate-limited, shows that one order only.
+- Guest-order linking is never automatic. After email verification, the customer confirms found orders.
+  Email matches link on customer confirmation; phone-only matches also need staff approval.
+  Every link decision is audit-logged.
+- Customers only ever see their own records (portal querysets go through `for_customer(user)`;
+  other customers' records return 404).
+- Password reset by email: single-use, expiring, rate-limited, same response whether or not the email exists.
+- Login rate-limiting via django-axes (proposed: 5 failures → 15-minute lockout), lockouts audit-logged.
+- Notifications (in-app + email): order received, ready for collection, payment recorded,
+  order cancelled, refund issued.
+- Currency: Nigerian naira, shown as ₦12,500.00.
+
+## Phases
+0. Setup (venv, PostgreSQL, settings, .env, CLAUDE.md, first commit)
+1. Foundations: custom User, email login, roles, password reset, rate-limiting, audit, counters, branch, ₦ formatting, base layout
+2. Catalog and orders (staff side)
+3. Money: payments, receipts, refund slips, refunds/reversals, cancellation rules + tests
+4. Collection: partial hand-overs, owner approval, automatic status + tests
+5. Staff dashboard: balances, undelivered, awaiting action, search, guest-link approval queue
+6. Customer portal: registration, email verification, tracking, linking, isolation + tests
+7. Notifications
+8. Public website
+9. Historical import (if needed; ask the owner about source format first)
+10. Hardening, hosting, email provider, nightly backups with off-site copy and a tested restore
+11. Later: online payment and open decisions
+
+## Open decisions (do not invent; v1 assumption in brackets)
+Pickup/delivery (none) · weighing vs per-item (per item) · deposits (not required) ·
+discounts (none) · branches (one shop, optional field) · notification channels (in-app + email) ·
+online payment provider (later) · hosting and email provider (later) · historical import (ask after Phase 0).

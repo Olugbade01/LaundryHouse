@@ -1,0 +1,53 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+**Adewumi LaundryHouse** is a laundry business web app: a public website, a customer portal, and a staff/owner dashboard sharing one PostgreSQL database. Python 3.14, Django 6.1, server-rendered templates, mobile-first.
+
+- Spell the name exactly "Adewumi LaundryHouse" (LaundryHouse is one word). In templates, receipts, and emails use `settings.BUSINESS_NAME`; never hard-code it.
+- `docs/PLAN.md` is the approved plan: data model, business rules, phases, open decisions. Read it before starting a phase. Don't invent policy for open decisions (delivery, per-kg pricing, deposits, discounts, branches, SMS, online payment, hosting). Ask the owner.
+- Work phase by phase and wait for the owner's approval between phases.
+
+## Commands
+
+```bash
+source .venv/bin/activate                 # always use the venv
+python manage.py runserver
+python manage.py makemigrations && python manage.py migrate
+python manage.py test                     # all tests
+python manage.py test apps.finance        # one app
+python manage.py test apps.finance.tests.test_balance.BalanceTests.test_partial_payment  # one test
+python manage.py check
+pip install <pkg> && pip freeze > requirements.txt   # only after telling the owner what and why
+```
+
+First-time database setup (needs sudo): `bash scripts/setup_local_db.sh` creates the PostgreSQL role and database from the values in `.env`. The role has CREATEDB so tests can create their own database.
+
+## Configuration
+
+- Secrets live in `.env` (git-ignored) and are read by django-environ in `laundryhouse/settings.py`. Add new keys to `.env.example` with no values.
+- `ATOMIC_REQUESTS = True`: each request is one DB transaction.
+- Time zone is Africa/Lagos. Currency is naira, displayed `₦12,500.00`. Money is always `Decimal`/`DecimalField(decimal_places=2)`, never float.
+
+## Architecture rules (cross-cutting, easy to break)
+
+- **Custom user model**: `AUTH_USER_MODEL` must be set in Phase 1 *before the first `migrate`*. Don't run `migrate` until it exists.
+- **Apps live in `apps/`** (core, accounts, catalog, orders, finance, audit, notifications, website, portal, dashboard, importer).
+- **Balances are never stored.** Order total = Σ(quantity × unit_price), net paid = Σ(Transaction.amount), balance = total − net paid. Compute them with the shared queryset helpers in `finance`. Don't add balance/total columns.
+- **Financial and history tables are append-only**: Transaction, Receipt, PriceChange, OrderStatusHistory, CollectionApproval, AuditLog. Corrections are new rows (reversal/refund entries referencing the original).
+- **State changes go through service functions** (e.g. changing status, recording a payment, collecting items). They check permissions, lock the order row (`select_for_update`), write history/audit rows, and fire notifications. Views must not modify these models directly.
+- **Prices come from the server**: `OrderItem.unit_price` is copied from `catalog.Service`, never from form input.
+- **Owner-only actions** are enforced on the server with permissions: cancel, refund, reverse, change price, edit items after any payment, approve collection with a balance owed.
+- **Customer isolation**: portal code fetches data only through `for_customer(user)`. Another customer's record returns 404.
+- **Numbers** (`ALH-000123` orders, `ALH-R-000123` receipts and refund slips) come from the locked `core.Counter`. They're gap-free and never reset.
+- Login is by verified email only. Phone is stored on every order for guest tracking and staff search, but isn't a login method until SMS exists.
+
+## Testing priorities
+
+Automated tests are required for balance/payment logic, customer data isolation, and guest-to-account linking. Also test the permission and rule checks (overpayment, collection while money is owed, cancel with payments).
+
+## Style
+
+Simple, readable code with short comments. Mobile-friendly pages.
