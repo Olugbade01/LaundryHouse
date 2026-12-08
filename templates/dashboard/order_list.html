@@ -5,29 +5,58 @@
   <h1 class="h3 mb-0">Orders</h1>
   <a class="btn btn-primary" href="{% url 'dashboard:order_new' %}">New order</a>
 </div>
-<form method="get" class="d-flex gap-2 mb-3">
-  <select name="status" class="form-select" style="max-width: 16rem">
-    {% for value, label in filter_form.fields.status.choices %}
-      <option value="{{ value }}" {% if filter_form.status.value == value %}selected{% endif %}>{{ label }}</option>
-    {% endfor %}
-  </select>
-  <button class="btn btn-outline-secondary" type="submit">Filter</button>
+{% with f=filter_form %}
+<form method="get" class="card card-body mb-3" role="search">
+  <div class="row g-2">
+    <div class="col-12 col-md-6">{{ f.q|with_class:"form-control" }}</div>
+    <div class="col-12 col-md-6">{{ f.status|with_class:"form-select" }}</div>
+    <div class="col-6 col-md-3">
+      <label class="form-label small mb-0" for="{{ f.date_from.id_for_label }}">From</label>
+      {{ f.date_from|with_class:"form-control" }}
+    </div>
+    <div class="col-6 col-md-3">
+      <label class="form-label small mb-0" for="{{ f.date_to.id_for_label }}">To</label>
+      {{ f.date_to|with_class:"form-control" }}
+      {% for error in f.date_to.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    </div>
+    <div class="col-12 col-md-6 d-flex flex-wrap align-items-end gap-3">
+      <div class="form-check">{{ f.owing|with_class:"form-check-input" }}
+        <label class="form-check-label" for="{{ f.owing.id_for_label }}">{{ f.owing.label }}</label></div>
+      <div class="form-check">{{ f.undelivered|with_class:"form-check-input" }}
+        <label class="form-check-label" for="{{ f.undelivered.id_for_label }}">{{ f.undelivered.label }}</label></div>
+    </div>
+  </div>
+  <div class="d-flex gap-2 mt-2">
+    <button class="btn btn-primary" type="submit">Search</button>
+    <a class="btn btn-outline-secondary" href="{% url 'dashboard:order_list' %}">Clear</a>
+  </div>
 </form>
+{% endwith %}
+
+<p class="small text-muted">{{ page.paginator.count }} order{{ page.paginator.count|pluralize }} found</p>
 <div class="list-group">
-  {% for order in orders %}
+  {% for order in page %}
     <a class="list-group-item list-group-item-action" href="{% url 'dashboard:order_detail' order.order_number %}">
       <div class="d-flex justify-content-between">
         <strong>{{ order.order_number }}</strong>
         <span class="badge text-bg-secondary">{{ order.get_status_display }}</span>
       </div>
-      <div class="d-flex justify-content-between small text-muted">
+      <div class="d-flex flex-wrap justify-content-between small text-muted">
         <span>{{ order.customer_name }} · {{ order.customer_phone|phone_display }}{% if order.is_guest %} · guest{% endif %}</span>
-        <span>{{ order.total|naira }}{% if order.balance > 0 %} · <span class="text-danger">owes {{ order.balance|naira }}</span>{% endif %}</span>
+        <span>{{ order.total|naira }}{% if order.balance > 0 and order.status != "cancelled" %} · <span class="text-danger">owes {{ order.balance|naira }}</span>{% endif %}</span>
       </div>
       <div class="small text-muted">{{ order.created_at|date:"j M Y, H:i" }} · {{ order.items_collected }} of {{ order.items_in }} items collected</div>
     </a>
   {% empty %}
-    <p class="text-muted">No orders yet.</p>
+    <p class="text-muted">No orders match.</p>
   {% endfor %}
 </div>
+
+{% if page.has_other_pages %}
+<nav class="d-flex justify-content-between align-items-center mt-3" aria-label="Pages">
+  {% if page.has_previous %}<a class="btn btn-outline-secondary" href="?{{ query_string }}{% if query_string %}&{% endif %}page={{ page.previous_page_number }}">Newer</a>{% else %}<span></span>{% endif %}
+  <span class="small text-muted">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a class="btn btn-outline-secondary" href="?{{ query_string }}{% if query_string %}&{% endif %}page={{ page.next_page_number }}">Older</a>{% else %}<span></span>{% endif %}
+</nav>
+{% endif %}
 {% endblock %}

@@ -1,0 +1,52 @@
+{% extends "base.html" %}{% load core_tags %}
+{% block title %}Money owed | {{ block.super }}{% endblock %}
+{% block content %}
+<h1 class="h3">Money owed</h1>
+<div class="card card-body mb-4">
+  <div class="small text-muted">Total owed to the shop</div>
+  <div class="fs-3 fw-semibold {% if total > 0 %}text-danger{% endif %}">{{ total|naira }}</div>
+  <div class="small text-muted">{{ orders|length }} order{{ orders|length|pluralize }} · {{ customers|length }} customer{{ customers|length|pluralize }}. Cancelled orders are not counted.</div>
+</div>
+
+<h2 class="h5">By customer</h2>
+<p class="small text-muted">Guests are grouped by phone number. Account holders are grouped by account.</p>
+<div class="table-responsive mb-4">
+  <table class="table table-sm align-middle">
+    <thead><tr><th>Customer</th><th>Orders</th><th class="text-end">Owes</th></tr></thead>
+    <tbody>
+      {% for c in customers %}
+        <tr>
+          <td>
+            <a href="{% url 'dashboard:order_list' %}?owing=on&q={% if c.is_guest %}{{ c.phone|urlencode }}{% else %}{{ c.email|urlencode }}{% endif %}">{{ c.name }}</a>
+            <div class="small text-muted">{{ c.phone|phone_display }}{% if c.is_guest %} · guest{% else %} · {{ c.email }}{% endif %}</div>
+          </td>
+          <td>{% for o in c.orders %}{{ o.order_number }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+          <td class="text-end text-danger">{{ c.owed|naira }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="3" class="text-muted">Nobody owes anything.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2 class="h5">By order (oldest first)</h2>
+<div class="table-responsive">
+  <table class="table table-sm align-middle">
+    <thead><tr><th>Order</th><th>Customer</th><th class="text-end">Total</th><th class="text-end">Paid</th><th class="text-end">Owes</th></tr></thead>
+    <tbody>
+      {% for o in orders %}
+        <tr>
+          <td><a href="{% url 'dashboard:order_detail' o.order_number %}">{{ o.order_number }}</a>
+              <div class="small text-muted">{{ o.created_at|date:"j M Y" }} · {{ o.get_status_display }}</div></td>
+          <td>{{ o.customer_name }}<div class="small text-muted">{{ o.customer_phone|phone_display }}</div></td>
+          <td class="text-end">{{ o.total|naira }}</td>
+          <td class="text-end">{{ o.net_paid|naira }}</td>
+          <td class="text-end text-danger">{{ o.balance|naira }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+    {% if orders %}<tfoot><tr><th colspan="4">Total</th><th class="text-end text-danger">{{ total|naira }}</th></tr></tfoot>{% endif %}
+  </table>
+</div>
+{% endblock %}

@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.forms import BaseUserCreationForm, UserChangeForm
 
-from .models import User
+from .models import GuestLinkRequest, User
 
 
 class UserCreateForm(BaseUserCreationForm):
@@ -57,3 +57,20 @@ class UserAdmin(BaseUserAdmin):
         # Users are linked to orders and the audit log. Deactivate instead of deleting.
         return False
 
+
+
+@admin.register(GuestLinkRequest)
+class GuestLinkRequestAdmin(admin.ModelAdmin):
+    """View only. Decisions are made on the staff screens so they are audit-logged."""
+
+    list_display = ["order", "user", "match_type", "status", "customer_confirmed_at", "reviewed_by"]
+    list_filter = ["status", "match_type"]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

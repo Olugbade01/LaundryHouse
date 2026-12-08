@@ -30,7 +30,9 @@ a public website, a customer portal, and a staff/owner dashboard.
   email_verified_at, phone_verified_at. Roles via Groups: Owner, Staff.
 - **VerificationCode**: user, channel, code_hash, expires_at, used_at, attempts.
 - **GuestLinkRequest**: user, order, match_type (email/phone), status
-  (awaiting_customer → awaiting_staff → linked / rejected), customer_confirmed_at, reviewed_by, reviewed_at.
+  (awaiting_staff → linked / rejected), customer_confirmed_at, reviewed_by, reviewed_at, review_note.
+  A row is created only when the customer confirms; found-but-unconfirmed orders are just a search result.
+  One request per customer per order (a rejected one can't be repeated online; the customer asks at the shop).
 - **Service**: name, category, pricing_unit (per item in v1), current_price, is_active.
 - **PriceChange** (append-only): service, old_price, new_price, changed_by, changed_at, reason.
 - **Order**: order_number, customer (nullable FK User), customer_name, customer_phone (stored once, normalised to +234…), customer_email, status, created_by, channel, branch (nullable), created_at, notes.
@@ -92,6 +94,7 @@ a public website, a customer portal, and a staff/owner dashboard.
 3. Money: payments, receipts, refund slips, refunds/reversals, cancellation rules + tests
 4. Collection: partial hand-overs, owner approval, automatic status + tests
 5. Staff dashboard: balances, undelivered, awaiting action, search, guest-link approval queue
+   (the linking rules and staff queue are built; the customer-side "is this yours?" screen comes in Phase 6)
 6. Customer portal: tracking, guest-order linking, "my orders", isolation + tests
    (sign-up and email verification were brought forward on the owner's request after Phase 2)
 7. Notifications

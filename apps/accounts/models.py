@@ -120,3 +120,40 @@ class VerificationCode(models.Model):
 
     def is_usable(self):
         return self.used_at is None and self.attempts < self.MAX_ATTEMPTS and timezone.now() < self.expires_at
+
+
+class GuestLinkRequest(models.Model):
+    """
+    A customer asking to add a guest order to their account. Never automatic:
+    the customer confirms first. Email matches link straight away on confirmation;
+    phone-only matches wait for staff approval (phones aren't verified until SMS exists).
+    Every decision is also written to the audit log.
+    """
+
+    class Match(models.TextChoices):
+        EMAIL = "email", "Email"
+        PHONE = "phone", "Phone"
+
+    class Status(models.TextChoices):
+        AWAITING_STAFF = "awaiting_staff", "Waiting for staff"
+        LINKED = "linked", "Linked"
+        REJECTED = "rejected", "Rejected"
+
+    user = models.ForeignKey(User, on_delete=models.PROTECT, related_name="link_requests")
+    order = models.ForeignKey("orders.Order", on_delete=models.PROTECT, related_name="link_requests")
+    match_type = models.CharField(max_length=10, choices=Match.choices)
+    status = models.CharField(max_length=20, choices=Status.choices)
+    customer_confirmed_at = models.DateTimeField(default=timezone.now)
+    reviewed_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_note = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["customer_confirmed_at", "id"]
+        constraints = [
+            # One request per customer per order, ever (a rejected one can't be repeated online).
+            models.UniqueConstraint(fields=["user", "order"], name="one_link_request_per_order"),
+        ]
+
+    def __str__(self):
+        return f"{self.user} -> {self.order} ({self.get_status_display()})"

@@ -18,6 +18,7 @@
       <div class="collapse navbar-collapse" id="mainNav">
         <ul class="navbar-nav ms-auto">
           {% if is_shop_staff %}
+            <li class="nav-item"><a class="nav-link" href="{% url 'dashboard:home' %}">Dashboard</a></li>
             <li class="nav-item"><a class="nav-link" href="{% url 'dashboard:order_list' %}">Orders</a></li>
             <li class="nav-item"><a class="nav-link" href="{% url 'dashboard:order_new' %}">New order</a></li>
             <li class="nav-item"><a class="nav-link" href="{% url 'dashboard:service_list' %}">Services</a></li>

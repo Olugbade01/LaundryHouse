@@ -5,7 +5,12 @@ from . import views
 app_name = "dashboard"
 
 urlpatterns = [
-    path("", views.order_list, name="order_list"),
+    path("", views.home, name="home"),
+    path("orders/", views.order_list, name="order_list"),
+    path("balances/", views.balances, name="balances"),
+    path("undelivered/", views.undelivered, name="undelivered"),
+    path("links/", views.link_queue, name="link_queue"),
+    path("links/<int:request_id>/", views.link_decide, name="link_decide"),
     path("orders/new/", views.order_new, name="order_new"),
     path("orders/<str:number>/", views.order_detail, name="order_detail"),
     path("orders/<str:number>/items/add/", views.item_add, name="item_add"),

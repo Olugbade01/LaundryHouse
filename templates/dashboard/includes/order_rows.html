@@ -1,0 +1,17 @@
+{% load core_tags %}{# A short list of orders, oldest first, showing how long they have waited. #}
+<div class="list-group mb-3">
+  {% for order in orders %}
+    <a class="list-group-item list-group-item-action" href="{% url 'dashboard:order_detail' order.order_number %}">
+      <div class="d-flex justify-content-between">
+        <strong>{{ order.order_number }}</strong>
+        <span class="small text-muted">{{ order.created_at|timesince }} ago</span>
+      </div>
+      <div class="d-flex justify-content-between small text-muted">
+        <span>{{ order.customer_name }} · {{ order.customer_phone|phone_display }}</span>
+        {% if order.balance > 0 %}<span class="text-danger">owes {{ order.balance|naira }}</span>{% endif %}
+      </div>
+    </a>
+  {% empty %}
+    <p class="text-muted">{{ empty }}</p>
+  {% endfor %}
+</div>

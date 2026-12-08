@@ -1,0 +1,62 @@
+{% extends "base.html" %}{% load core_tags %}
+{% block title %}Dashboard | {{ block.super }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h3 mb-0">Dashboard</h1>
+  <a class="btn btn-primary" href="{% url 'dashboard:order_new' %}">New order</a>
+</div>
+
+<form method="get" action="{% url 'dashboard:order_list' %}" class="d-flex gap-2 mb-4" role="search">
+  <input class="form-control" type="search" name="q" placeholder="Find an order: name, phone, email or order number" aria-label="Search orders">
+  <button class="btn btn-outline-primary" type="submit">Search</button>
+</form>
+
+<div class="row g-3 mb-4">
+  <div class="col-12 col-md-6 col-lg-3">
+    <a class="card h-100 text-decoration-none" href="{% url 'dashboard:balances' %}">
+      <div class="card-body">
+        <div class="small text-muted">Money owed</div>
+        <div class="fs-4 fw-semibold {% if stats.owed > 0 %}text-danger{% endif %}">{{ stats.owed|naira }}</div>
+        <div class="small text-muted">on {{ stats.owing_count }} order{{ stats.owing_count|pluralize }}</div>
+      </div>
+    </a>
+  </div>
+  <div class="col-12 col-md-6 col-lg-3">
+    <a class="card h-100 text-decoration-none" href="{% url 'dashboard:undelivered' %}">
+      <div class="card-body">
+        <div class="small text-muted">Items still in the shop</div>
+        <div class="fs-4 fw-semibold">{{ stats.undelivered_items }}</div>
+        <div class="small text-muted">from {{ stats.undelivered_count }} order{{ stats.undelivered_count|pluralize }}</div>
+      </div>
+    </a>
+  </div>
+  <div class="col-12 col-md-6 col-lg-3">
+    <div class="card h-100"><div class="card-body">
+      <div class="small text-muted mb-1">Orders by stage</div>
+      <a class="d-flex justify-content-between text-decoration-none" href="{% url 'dashboard:order_list' %}?status=received"><span>Received</span><strong>{{ stats.received }}</strong></a>
+      <a class="d-flex justify-content-between text-decoration-none" href="{% url 'dashboard:order_list' %}?status=processing"><span>Processing</span><strong>{{ stats.processing }}</strong></a>
+      <a class="d-flex justify-content-between text-decoration-none" href="{% url 'dashboard:order_list' %}?status=ready"><span>Ready for collection</span><strong>{{ stats.ready }}</strong></a>
+    </div></div>
+  </div>
+  <div class="col-12 col-md-6 col-lg-3">
+    <a class="card h-100 text-decoration-none {% if stats.links_waiting %}border-warning{% endif %}" href="{% url 'dashboard:link_queue' %}">
+      <div class="card-body">
+        <div class="small text-muted">Guest orders to link</div>
+        <div class="fs-4 fw-semibold">{{ stats.links_waiting }}</div>
+        <div class="small text-muted">waiting for staff approval</div>
+      </div>
+    </a>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-12 col-lg-6">
+    <h2 class="h5">Ready, waiting for the customer</h2>
+    {% include "dashboard/includes/order_rows.html" with orders=ready_waiting empty="Nothing is waiting for collection." %}
+  </div>
+  <div class="col-12 col-lg-6">
+    <h2 class="h5">Received, not started yet</h2>
+    {% include "dashboard/includes/order_rows.html" with orders=received_waiting empty="Nothing waiting to be started." %}
+  </div>
+</div>
+{% endblock %}

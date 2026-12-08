@@ -115,7 +115,34 @@ class PriceChangeForm(forms.Form):
 
 
 class OrderFilterForm(forms.Form):
+    q = forms.CharField(required=False, label="Search",
+                        widget=forms.TextInput(attrs={"placeholder": "Name, phone, email or order number",
+                                                      "type": "search"}))
     status = forms.ChoiceField(choices=[("", "All statuses")] + list(Order.Status.choices), required=False)
+    date_from = forms.DateField(required=False, label="From", widget=forms.DateInput(attrs={"type": "date"}))
+    date_to = forms.DateField(required=False, label="To", widget=forms.DateInput(attrs={"type": "date"}))
+    owing = forms.BooleanField(required=False, label="Owes money")
+    undelivered = forms.BooleanField(required=False, label="Items not yet collected")
+
+    def clean(self):
+        data = super().clean()
+        if data.get("date_from") and data.get("date_to") and data["date_from"] > data["date_to"]:
+            self.add_error("date_to", "This is before the 'From' date.")
+        return data
+
+
+# ---------- Guest-order links ----------
+
+class LinkDecisionForm(forms.Form):
+    decision = forms.ChoiceField(choices=[("approve", "Approve"), ("reject", "Reject")])
+    note = forms.CharField(max_length=300, required=False,
+                           help_text="Needed when rejecting. E.g. how you checked with the customer.")
+
+    def clean(self):
+        data = super().clean()
+        if data.get("decision") == "reject" and not data.get("note", "").strip():
+            self.add_error("note", "Say why you are rejecting it.")
+        return data
 
 
 # ---------- Money ----------

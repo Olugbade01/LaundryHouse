@@ -1,0 +1,42 @@
+{% extends "base.html" %}{% load core_tags %}
+{% block title %}Guest order links | {{ block.super }}{% endblock %}
+{% block content %}
+<h1 class="h3">Guest orders to link</h1>
+<p class="text-muted">A customer says these guest orders are theirs. Only the phone number matches, and phones aren't verified yet,
+   so check with the customer (in person or by calling the number on the order) before approving.
+   Orders that match by verified email are linked without staff.</p>
+
+<div class="list-group mb-4">
+  {% for link in waiting %}
+    <a class="list-group-item list-group-item-action" href="{% url 'dashboard:link_decide' link.pk %}">
+      <div class="d-flex justify-content-between">
+        <strong>{{ link.order.order_number }}</strong>
+        <span class="small text-muted">asked {{ link.customer_confirmed_at|timesince }} ago</span>
+      </div>
+      <div class="small">Account: {{ link.user.full_name }} · {{ link.user.email }} · {{ link.user.phone|phone_display }}</div>
+      <div class="small text-muted">On the order: {{ link.order.customer_name }} · {{ link.order.customer_phone|phone_display }}</div>
+    </a>
+  {% empty %}
+    <p class="text-muted">Nothing waiting.</p>
+  {% endfor %}
+</div>
+
+<h2 class="h5">Recent decisions</h2>
+<div class="table-responsive">
+  <table class="table table-sm">
+    <thead><tr><th>Order</th><th>Account</th><th>Result</th><th>By</th></tr></thead>
+    <tbody>
+      {% for link in recent %}
+        <tr>
+          <td><a href="{% url 'dashboard:order_detail' link.order.order_number %}">{{ link.order.order_number }}</a></td>
+          <td>{{ link.user.email }}</td>
+          <td>{{ link.get_status_display }} ({{ link.get_match_type_display|lower }} match){% if link.review_note %}<div class="small text-muted">{{ link.review_note }}</div>{% endif %}</td>
+          <td class="small">{% if link.reviewed_by %}{{ link.reviewed_by.get_short_name }}, {{ link.reviewed_at|date:"j M Y H:i" }}{% else %}Customer (email){% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4" class="text-muted">None yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -3,11 +3,16 @@ Staff and owner screens. Views only read data and call service functions;
 all rules and permission checks live in the services (apps/*/services.py).
 """
 
+from decimal import Decimal
+
 from django.contrib import messages
+from django.core.paginator import Paginator
 from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
+from apps.accounts import linking
+from apps.accounts.models import GuestLinkRequest
 from apps.accounts.roles import owner_required, staff_required
 from apps.catalog import services as catalog
 from apps.catalog.models import Service
@@ -16,7 +21,9 @@ from apps.finance.models import Receipt, Transaction
 from apps.orders import services as orders
 from apps.orders.models import Order, OrderItem
 
-from . import forms
+from . import forms, queries
+
+PAGE_SIZE = 50
 
 
 def _errors(exc):
@@ -30,12 +37,62 @@ def _get_order(number):
 # ---------- Orders ----------
 
 @staff_required
+def home(request):
+    """Dashboard overview: money owed, items still here, orders waiting for action."""
+    return render(request, "dashboard/home.html", {
+        "stats": queries.overview(),
+        "ready_waiting": queries.live_orders().filter(status=Order.Status.READY).with_balance()
+                                .order_by("created_at", "id")[:10],
+        "received_waiting": queries.live_orders().filter(status=Order.Status.RECEIVED).with_balance()
+                                   .order_by("created_at", "id")[:10],
+    })
+
+
+@staff_required
 def order_list(request):
+    """All orders, newest first, with search and filters."""
     filter_form = forms.OrderFilterForm(request.GET or None)
     qs = Order.objects.with_balance().with_item_counts().select_related("customer")
-    if filter_form.is_valid() and filter_form.cleaned_data["status"]:
-        qs = qs.filter(status=filter_form.cleaned_data["status"])
-    return render(request, "dashboard/order_list.html", {"orders": qs[:100], "filter_form": filter_form})
+    if filter_form.is_valid():
+        data = filter_form.cleaned_data
+        qs = queries.search_orders(qs, data["q"])
+        if data["status"]:
+            qs = qs.filter(status=data["status"])
+        if data["date_from"]:
+            qs = qs.filter(created_at__date__gte=data["date_from"])
+        if data["date_to"]:
+            qs = qs.filter(created_at__date__lte=data["date_to"])
+        if data["owing"]:
+            qs = qs.filter(balance__gt=0).exclude(status=Order.Status.CANCELLED)
+        if data["undelivered"]:
+            qs = qs.filter(items_undelivered__gt=0).exclude(status=Order.Status.CANCELLED)
+    page = Paginator(qs, PAGE_SIZE).get_page(request.GET.get("page"))
+    # Keep the search when moving between pages.
+    params = request.GET.copy()
+    params.pop("page", None)
+    return render(request, "dashboard/order_list.html",
+                  {"page": page, "filter_form": filter_form, "query_string": params.urlencode()})
+
+
+@staff_required
+def balances(request):
+    """Outstanding balances per order and per customer, with the grand total."""
+    owing = list(queries.owing_orders())
+    return render(request, "dashboard/balances.html", {
+        "orders": owing,
+        "customers": queries.balances_by_customer(owing),
+        "total": sum((o.balance for o in owing), Decimal("0.00")),
+    })
+
+
+@staff_required
+def undelivered(request):
+    """Orders with items still in the shop, oldest first."""
+    orders_here = list(queries.undelivered_orders())
+    return render(request, "dashboard/undelivered.html", {
+        "orders": orders_here,
+        "total_items": sum(o.items_undelivered for o in orders_here),
+    })
 
 
 @staff_required
@@ -326,3 +383,37 @@ def service_edit(request, service_id):
         "service": service, "details_form": details_form, "price_form": price_form,
         "price_history": service.price_changes.select_related("changed_by"),
     })
+
+
+# ---------- Guest-order links ----------
+
+@staff_required
+def link_queue(request):
+    """Phone-only guest-order matches waiting for staff, and recent decisions."""
+    base = GuestLinkRequest.objects.select_related("user", "order", "reviewed_by")
+    return render(request, "dashboard/link_queue.html", {
+        "waiting": base.filter(status=GuestLinkRequest.Status.AWAITING_STAFF),
+        "recent": base.exclude(status=GuestLinkRequest.Status.AWAITING_STAFF).order_by("-reviewed_at", "-id")[:20],
+        "form": forms.LinkDecisionForm(),
+    })
+
+
+@staff_required
+def link_decide(request, request_id):
+    link = get_object_or_404(GuestLinkRequest.objects.select_related("user", "order"), pk=request_id)
+    order = Order.objects.with_balance().get(pk=link.order_id)
+    form = forms.LinkDecisionForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        data = form.cleaned_data
+        try:
+            if data["decision"] == "approve":
+                linking.approve_link(request.user, link, note=data["note"], request=request)
+                messages.success(request, f"Order {order.order_number} linked to {link.user.email}.")
+            else:
+                linking.reject_link(request.user, link, data["note"], request=request)
+                messages.success(request, f"Request for {order.order_number} rejected.")
+        except ValidationError as exc:
+            form.add_error(None, _errors(exc))
+        else:
+            return redirect("dashboard:link_queue")
+    return render(request, "dashboard/link_decide.html", {"link": link, "order": order, "form": form})
