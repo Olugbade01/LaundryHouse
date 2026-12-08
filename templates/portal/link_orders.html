@@ -1,0 +1,35 @@
+{% extends "base.html" %}{% load core_tags %}
+{% block title %}Add earlier orders | {{ block.super }}{% endblock %}
+{% block content %}
+<div class="form-narrow">
+  <h1 class="h4 mb-3">Add earlier orders</h1>
+
+  {% if found %}
+    <h2 class="h6">Orders with your email address</h2>
+    <p class="small text-muted">Add only the orders that are yours.</p>
+    <div class="list-group mb-4">
+      {% for order in found %}
+        <div class="list-group-item d-flex justify-content-between align-items-center gap-2">
+          <span><strong>{{ order.order_number }}</strong>
+            <div class="small text-muted">{{ order.created_at|date:"j M Y" }} · {{ order.total|naira }}</div></span>
+          <form method="post" action="{% url 'portal:confirm_found' order.order_number %}">{% csrf_token %}
+            <button class="btn btn-sm btn-primary w-auto" type="submit">This is mine</button>
+          </form>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <h2 class="h6">Add an order from your drop-off ticket</h2>
+  <p class="small text-muted">The order must have your email address or your phone number on it.
+    If only the phone number matches, staff will confirm it before it appears in your account.</p>
+  {% if not has_phone %}
+    <div class="alert alert-warning small">Your account has no phone number. <a href="{% url 'portal:my_details' %}">Add one</a> to match orders made with your phone.</div>
+  {% endif %}
+  <form method="post">{% csrf_token %}
+    {% include "includes/form_fields.html" with form=claim_form %}
+    <button class="btn btn-primary" type="submit">Add order</button>
+  </form>
+  <p class="mt-3 text-center"><a href="{% url 'portal:orders' %}">Back to my orders</a></p>
+</div>
+{% endblock %}

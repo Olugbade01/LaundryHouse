@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ receipt.receipt_number }} | {{ block.super }}{% endblock %}
+{% block content %}
+{% include "includes/receipt_card.html" %}
+<div class="text-center d-print-none mt-3">
+  <button class="btn btn-primary" onclick="window.print()">Print</button>
+  <a class="btn btn-outline-secondary" href="{% url 'portal:order_detail' order.order_number %}">Back to order</a>
+</div>
+{% endblock %}

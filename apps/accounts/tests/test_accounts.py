@@ -45,7 +45,7 @@ class LoginTests(TestCase):
     def test_verified_user_can_log_in_with_any_email_case(self):
         make_user()
         response = self.login("ADE@example.com")
-        self.assertRedirects(response, reverse("home"))
+        self.assertRedirects(response, reverse("portal:start"), fetch_redirect_response=False)
         self.assertTrue(AuditLog.objects.filter(action="auth.login").exists())
 
     def test_unverified_user_cannot_log_in(self):
@@ -79,7 +79,7 @@ class LoginTests(TestCase):
         make_user("bola@example.com")
         for _ in range(5):
             self.login("ade@example.com", "wrong")
-        self.assertRedirects(self.login("bola@example.com"), reverse("home"))
+        self.assertRedirects(self.login("bola@example.com"), reverse("portal:start"), fetch_redirect_response=False)
 
 
 class PasswordResetTests(TestCase):

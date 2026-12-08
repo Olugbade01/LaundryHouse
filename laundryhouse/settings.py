@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     "apps.orders",
     "apps.finance",
     "apps.dashboard",
+    "apps.portal",
 ]
 
 # Custom user: email login. Must stay set before any migration exists.
@@ -125,7 +126,7 @@ AUTHENTICATION_BACKENDS = [
     "apps.accounts.backends.VerifiedEmailBackend",
 ]
 LOGIN_URL = "login"
-LOGIN_REDIRECT_URL = "home"
+LOGIN_REDIRECT_URL = "portal:start"  # staff go on to the dashboard, customers to their orders
 LOGOUT_REDIRECT_URL = "home"
 PASSWORD_RESET_TIMEOUT = 60 * 60  # reset links expire after 1 hour
 

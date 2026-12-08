@@ -76,7 +76,9 @@ a public website, a customer portal, and a staff/owner dashboard.
   verifies the email and logs in. Completing a password reset also verifies the email.
 - Login: **verified email only**. Phone login is off until SMS verification exists.
 - Guest tracking: order number + phone, rate-limited, shows that one order only.
-- Guest-order linking is never automatic. After email verification, the customer confirms found orders.
+- Guest-order linking is never automatic. After email verification, the customer confirms orders found by their
+  verified email. Phone matches are never listed (profile phones are unverified, and order number + phone opens
+  tracking); the customer types the order number from their drop-off ticket instead.
   Email matches link on customer confirmation; phone-only matches also need staff approval.
   Every link decision is audit-logged.
 - Customers only ever see their own records (portal querysets go through `for_customer(user)`;
@@ -94,7 +96,6 @@ a public website, a customer portal, and a staff/owner dashboard.
 3. Money: payments, receipts, refund slips, refunds/reversals, cancellation rules + tests
 4. Collection: partial hand-overs, owner approval, automatic status + tests
 5. Staff dashboard: balances, undelivered, awaiting action, search, guest-link approval queue
-   (the linking rules and staff queue are built; the customer-side "is this yours?" screen comes in Phase 6)
 6. Customer portal: tracking, guest-order linking, "my orders", isolation + tests
    (sign-up and email verification were brought forward on the owner's request after Phase 2)
 7. Notifications

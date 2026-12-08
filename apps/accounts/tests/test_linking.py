@@ -21,12 +21,12 @@ class FindTests(TestCase):
         self.staff = make_staff()
         self.user = customer()
 
-    def test_finds_by_email_or_phone_but_never_links_by_itself(self):
+    def test_lists_email_matches_only_and_never_links_by_itself(self):
         by_email = make_order(self.staff, customer_phone="08099999999", customer_email="ADA@example.com")
-        by_phone = make_order(self.staff, customer_phone="0803 123 4567")
+        make_order(self.staff, customer_phone="0803 123 4567")  # phone match: never listed
         make_order(self.staff, customer_phone="08011111111")  # someone else
         found = set(linking.find_guest_orders(self.user))
-        self.assertEqual(found, {by_email, by_phone})
+        self.assertEqual(found, {by_email})
         by_email.refresh_from_db()
         self.assertIsNone(by_email.customer)  # finding is not linking
 
@@ -37,10 +37,34 @@ class FindTests(TestCase):
 
     def test_orders_already_on_an_account_or_already_asked_about_are_not_shown(self):
         other = make_user("other@example.com")
-        make_order(self.staff, account=other)  # same phone, but already someone's
-        asked = make_order(self.staff)
+        make_order(self.staff, account=other, customer_email="ada@example.com")  # already someone's
+        asked = make_order(self.staff, customer_email="ada@example.com")
         linking.confirm_link(self.user, asked)
         self.assertFalse(linking.find_guest_orders(self.user).exists())
+
+
+class ClaimByNumberTests(TestCase):
+    """Typing the order number from the drop-off ticket."""
+
+    def setUp(self):
+        self.staff = make_staff()
+        self.user = customer()
+
+    def test_phone_match_by_ticket_number_waits_for_staff(self):
+        order = make_order(self.staff)
+        link = linking.claim_by_number(self.user, order.order_number)
+        self.assertEqual((link.order, link.status), (order, R.Status.AWAITING_STAFF))
+
+    def test_the_same_message_for_missing_wrong_and_taken_orders(self):
+        not_mine = make_order(self.staff, customer_phone="08011111111")
+        taken = make_order(self.staff, account=make_user("other@example.com"))
+        messages = set()
+        for number in ["ALH-999999", not_mine.order_number, taken.order_number]:
+            with self.assertRaises(ValidationError) as ctx:
+                linking.claim_by_number(self.user, number)
+            messages.add(ctx.exception.messages[0])
+        self.assertEqual(messages, {linking.NO_MATCH})
+        self.assertFalse(R.objects.exists())
 
 
 class ConfirmTests(TestCase):

@@ -101,7 +101,7 @@ def verify_email(request):
             request.session.pop("verify_email", None)
             login(request, user, backend=LOGIN_BACKEND)
             messages.success(request, "Your email is verified. Welcome!")
-            return redirect("home")
+            return redirect("portal:start")
     return render(request, "accounts/verify_email.html", {"form": form})
 
 

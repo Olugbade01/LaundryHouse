@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}{{ order.order_number }} | {{ block.super }}{% endblock %}
+{% block content %}
+{% include "portal/includes/order_summary.html" %}
+<p class="mt-2"><a href="{% url 'portal:track' %}">Track another order</a></p>
+{% endblock %}

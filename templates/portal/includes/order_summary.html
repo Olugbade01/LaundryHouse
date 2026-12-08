@@ -1,0 +1,59 @@
+{% load core_tags %}{# What a customer sees about one order. No staff notes. #}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h3 mb-0">{{ order.order_number }}</h1>
+  <span class="badge fs-6 {% if order.status == 'ready' %}text-bg-success{% elif order.status == 'cancelled' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">{{ order.get_status_display }}</span>
+</div>
+<p class="text-muted">Brought in {{ order.created_at|date:"j M Y, H:i" }}</p>
+
+<div class="row g-3">
+  <div class="col-12 col-lg-7">
+    <div class="card mb-3">
+      <div class="card-header">Items</div>
+      <ul class="list-group list-group-flush">
+        {% for item in items %}
+          <li class="list-group-item d-flex justify-content-between">
+            <span>{{ item.quantity }} × {{ item.service.name }}{% if item.description %} <span class="text-muted small">({{ item.description }})</span>{% endif %}
+              {% if item.collected %}<div class="small text-muted">{{ item.collected }} collected{% if item.remaining %}, {{ item.remaining }} still at the shop{% endif %}</div>{% endif %}</span>
+            <span>{{ item.line_total|naira }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div class="col-12 col-lg-5">
+    <div class="card mb-3">
+      <div class="card-header">Money</div>
+      <div class="card-body">
+        <div class="d-flex justify-content-between"><span>Total</span><strong>{{ order.total|naira }}</strong></div>
+        <div class="d-flex justify-content-between"><span>Paid</span><span>{{ order.net_paid|naira }}</span></div>
+        {% if order.status != "cancelled" %}
+        <div class="d-flex justify-content-between"><span>Still to pay</span>
+          <strong class="{% if order.balance > 0 %}text-danger{% endif %}">{{ order.balance|naira }}</strong></div>
+        {% endif %}
+      </div>
+    </div>
+    <div class="card mb-3">
+      <div class="card-header">Progress</div>
+      <ul class="list-group list-group-flush">
+        {% for h in history %}
+          <li class="list-group-item d-flex justify-content-between small">
+            <span>{{ h.get_to_status_display }}</span><span class="text-muted">{{ h.changed_at|date:"j M Y, H:i" }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% if collections %}
+    <div class="card mb-3">
+      <div class="card-header">Collected</div>
+      <ul class="list-group list-group-flush">
+        {% for c in collections %}
+          <li class="list-group-item small">
+            {{ c.collected_at|date:"j M Y, H:i" }} by {{ c.collected_by_name }}:
+            {% for line in c.lines.all %}{{ line.quantity }} × {{ line.order_item.service.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+  </div>
+</div>

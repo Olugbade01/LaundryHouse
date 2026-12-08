@@ -1,7 +1,11 @@
 """
 Linking guest orders to customer accounts. Never automatic.
 
-1. find_guest_orders(user): guest orders whose email or phone matches the customer.
+1. Finding orders:
+   - find_guest_orders(user): guest orders with the customer's VERIFIED email. Safe to list.
+   - Phone matches are never listed (anyone can type any phone into their profile, so a list
+     would show strangers' orders). The customer types the order number from their drop-off
+     ticket instead: claim_by_number(user, number).
 2. confirm_link(user, order): the customer says "this is mine".
    - email match: linked now (the email is verified, so it proves ownership)
    - phone-only match: waits for staff, because phones are not verified until SMS exists
@@ -11,7 +15,6 @@ Every step is written to the audit log.
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Q
 from django.utils import timezone
 
 from apps.audit.services import record
@@ -31,16 +34,32 @@ def match_type(user, order):
 
 
 def find_guest_orders(user):
-    """Guest orders that may belong to this customer and haven't been asked about yet."""
+    """Guest orders with this customer's verified email that they haven't asked about yet."""
     from apps.orders.models import Order
 
     if not user.email_verified_at:
         return Order.objects.none()
-    matches = Q(customer_email__iexact=user.email)
-    if user.phone:
-        matches |= Q(customer_phone=user.phone)
-    return (Order.objects.filter(customer__isnull=True).filter(matches)
+    return (Order.objects.filter(customer__isnull=True, customer_email__iexact=user.email)
             .exclude(link_requests__user=user))
+
+
+NO_MATCH = ("We couldn't match that order to your account's email or phone number. "
+            "Check the number on your drop-off ticket, or ask at the shop.")
+
+
+def claim_by_number(user, order_number, request=None):
+    """
+    The customer types an order number from their ticket. The same message is shown whether
+    the order doesn't exist, isn't theirs, or is on someone else's account, so nothing leaks.
+    """
+    from apps.orders.models import Order
+
+    order = Order.objects.filter(order_number=order_number).first()
+    if order is not None and order.customer_id == user.pk:
+        raise ValidationError("This order is already in your account.")
+    if order is None or order.customer_id is not None or match_type(user, order) is None:
+        raise ValidationError(NO_MATCH)
+    return confirm_link(user, order, request=request)
 
 
 def _lock_order(order):

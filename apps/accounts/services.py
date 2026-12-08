@@ -79,3 +79,16 @@ def verify_email_code(email, code, request=None):
     if not ok:
         raise ValidationError(WRONG_CODE)
     return user
+
+
+def update_my_details(user, *, full_name, phone, request=None):
+    """A customer changes their own name or phone. Audit-logged (the phone is used for order matching)."""
+    old = {"full_name": user.full_name, "phone": user.phone}
+    user.full_name = full_name.strip()
+    user.phone = phone
+    user.save(update_fields=["full_name", "phone"])
+    new = {"full_name": user.full_name, "phone": user.phone}
+    changed = {k: [old[k], new[k]] for k in old if old[k] != new[k]}
+    if changed:
+        record("account.details_changed", actor=user, obj=user, details=changed, request=request)
+    return user

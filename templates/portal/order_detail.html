@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% load core_tags %}
+{% block title %}{{ order.order_number }} | {{ block.super }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'portal:orders' %}">&larr; My orders</a></p>
+{% include "portal/includes/order_summary.html" %}
+<div class="card mb-3">
+  <div class="card-header">Payments</div>
+  <ul class="list-group list-group-flush">
+    {% for t in transactions %}
+      <li class="list-group-item d-flex flex-wrap justify-content-between gap-2">
+        <span>
+          {% if t.kind == "payment" %}Payment{% elif t.kind == "refund" %}Refund{% else %}Correction (cancels an earlier entry){% endif %}
+          · {{ t.get_method_display }} · <span class="text-muted small">{{ t.recorded_at|date:"j M Y, H:i" }}</span>
+          {% if t.is_reversed %}<span class="badge text-bg-warning">reversed</span>{% endif %}
+        </span>
+        <span>{{ t.amount|naira }}
+          {% if t.receipt %}<a class="ms-2 small" href="{% url 'portal:receipt' t.receipt.receipt_number %}">{% if t.kind == "refund" %}Refund slip{% else %}Receipt{% endif %} {{ t.receipt.receipt_number }}</a>{% endif %}
+        </span>
+      </li>
+    {% empty %}
+      <li class="list-group-item text-muted">No payments yet.</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}

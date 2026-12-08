@@ -13,6 +13,12 @@ MONEY = DecimalField(max_digits=12, decimal_places=2)
 
 
 class OrderQuerySet(models.QuerySet):
+    def for_customer(self, user):
+        """The ONLY way the customer portal reads orders: just this customer's own."""
+        if not user.is_authenticated:
+            return self.none()
+        return self.filter(customer=user)
+
     def with_total(self):
         """Adds `total` = sum of quantity x unit price. Calculated, never stored."""
         line_totals = (

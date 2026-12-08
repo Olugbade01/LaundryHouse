@@ -47,13 +47,13 @@ class RegisterTests(TestCase):
 
     def test_correct_code_verifies_and_logs_in(self):
         self.register()
-        self.assertRedirects(self.verify(code_from_last_email()), reverse("home"))
+        self.assertRedirects(self.verify(code_from_last_email()), reverse("portal:start"), fetch_redirect_response=False)
         self.assertIsNotNone(User.objects.get().email_verified_at)
         self.assertIn("_auth_user_id", self.client.session)
         self.assertTrue(AuditLog.objects.filter(action="account.email_verified").exists())
         # And normal login works afterwards.
         self.client.logout()
-        self.assertRedirects(self.login(), reverse("home"))
+        self.assertRedirects(self.login(), reverse("portal:start"), fetch_redirect_response=False)
 
     def test_code_can_only_be_used_once(self):
         self.register()
