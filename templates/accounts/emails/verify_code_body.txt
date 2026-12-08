@@ -1,0 +1,9 @@
+Hello {{ user.get_short_name }},
+
+Welcome to {{ business_name }}. Your verification code is:
+
+    {{ code }}
+
+It expires in {{ minutes }} minutes. If you didn't create an account, you can ignore this email.
+
+{{ business_name }}

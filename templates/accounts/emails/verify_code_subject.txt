@@ -1,0 +1,1 @@
+Your {{ business_name }} verification code: {{ code }}

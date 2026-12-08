@@ -66,6 +66,8 @@ a public website, a customer portal, and a staff/owner dashboard.
 - Cancellation: Owner only, and only when net paid = ₦0.00 (refund/reverse first).
 - Documents: drop-off ticket (uses order number), payment receipt, refund slip clearly labelled
   "Refund". Reversals get no slip. Printable and on screen.
+- Sign-up: name, email, optional phone, password. A 6-digit email code (15 min, 5 tries, hashed, a new code replaces the old)
+  verifies the email and logs in. Completing a password reset also verifies the email.
 - Login: **verified email only**. Phone login is off until SMS verification exists.
 - Guest tracking: order number + phone, rate-limited, shows that one order only.
 - Guest-order linking is never automatic. After email verification, the customer confirms found orders.
@@ -86,7 +88,8 @@ a public website, a customer portal, and a staff/owner dashboard.
 3. Money: payments, receipts, refund slips, refunds/reversals, cancellation rules + tests
 4. Collection: partial hand-overs, owner approval, automatic status + tests
 5. Staff dashboard: balances, undelivered, awaiting action, search, guest-link approval queue
-6. Customer portal: registration, email verification, tracking, linking, isolation + tests
+6. Customer portal: tracking, guest-order linking, "my orders", isolation + tests
+   (sign-up and email verification were brought forward on the owner's request after Phase 2)
 7. Notifications
 8. Public website
 9. Historical import (if needed; ask the owner about source format first)

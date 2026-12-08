@@ -9,5 +9,8 @@
     <button class="btn btn-primary" type="submit">Log in</button>
   </form>
   <p class="mt-3 text-center"><a href="{% url 'password_reset' %}">Forgot your password?</a></p>
+  <p class="text-center">New here? <a href="{% url 'register' %}">Create an account</a></p>
+  <p class="text-center small text-muted">Created an account but can't log in?
+     <a href="{% url 'verify_email' %}">Verify your email</a> first.</p>
 </div>
 {% endblock %}

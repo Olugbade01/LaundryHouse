@@ -95,3 +95,28 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def get_short_name(self):
         return self.full_name.split(" ")[0] if self.full_name else self.email
+
+
+class VerificationCode(models.Model):
+    """
+    A one-time code sent to confirm an email (SMS later). Only a hash is stored.
+    A new code replaces any earlier unused one for the same user.
+    """
+
+    EMAIL = "email"
+    CHANNELS = [(EMAIL, "Email")]
+    MAX_ATTEMPTS = 5
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="verification_codes")
+    channel = models.CharField(max_length=10, choices=CHANNELS, default=EMAIL)
+    code_hash = models.CharField(max_length=128)
+    created_at = models.DateTimeField(default=timezone.now)
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def is_usable(self):
+        return self.used_at is None and self.attempts < self.MAX_ATTEMPTS and timezone.now() < self.expires_at
