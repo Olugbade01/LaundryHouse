@@ -12,6 +12,7 @@ from apps.audit.services import record
 from apps.catalog.models import Service
 from apps.core.numbers import ORDER, format_order_number, next_number
 from apps.core.phones import normalize_phone
+from apps.finance.queries import has_any_payment, net_paid
 
 from .models import Order, OrderItem, OrderStatusHistory
 
@@ -30,13 +31,14 @@ CLOSED = [S.COLLECTED, S.CANCELLED]
 
 def order_has_payment(order):
     """True once any payment has ever been recorded (even if later reversed)."""
-    # Phase 3 (finance) replaces this with a check on recorded payments.
-    return False
+    return has_any_payment(order)
 
 
-def net_paid(order):
-    # Phase 3 (finance) replaces this with the sum of the order's transactions.
-    return 0
+def _check_total_covers_payments(order):
+    """After an item change, the total may not drop below what has been paid."""
+    if order.get_total() < net_paid(order):
+        raise ValidationError("The new total would be less than what has been paid. "
+                              "Give a refund first, then change the items.")
 
 
 def _require_staff(user):
@@ -148,6 +150,7 @@ def update_item(user, item, *, quantity, description, request=None):
     before = {"quantity": item.quantity, "description": item.description}
     item.quantity, item.description = int(quantity), (description or "").strip()
     item.save(update_fields=["quantity", "description"])
+    _check_total_covers_payments(order)
     record("order.item_update", actor=user, obj=order,
            details={"item": item.pk, "before": before,
                     "after": {"quantity": item.quantity, "description": item.description}}, request=request)
@@ -164,6 +167,7 @@ def remove_item(user, item, request=None):
     details = {"item": item.pk, "service": item.service.name, "quantity": item.quantity,
                "unit_price": str(item.unit_price)}
     item.delete()
+    _check_total_covers_payments(order)
     record("order.item_remove", actor=user, obj=order, details=details, request=request)
 
 

@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django import forms
 from django.contrib.auth import get_user_model
 
@@ -6,6 +8,7 @@ from apps.catalog.models import Service
 from apps.core.models import Branch
 from apps.core.money import format_naira
 from apps.core.phones import normalize_phone
+from apps.finance.models import Transaction
 from apps.orders.models import Order
 
 
@@ -113,3 +116,25 @@ class PriceChangeForm(forms.Form):
 
 class OrderFilterForm(forms.Form):
     status = forms.ChoiceField(choices=[("", "All statuses")] + list(Order.Status.choices), required=False)
+
+
+# ---------- Money ----------
+
+METHOD_CHOICES = [("", "How was it paid?")] + list(Transaction.Method.choices)
+
+
+class PaymentForm(forms.Form):
+    amount = forms.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0.01"), label="Amount (₦)")
+    method = forms.ChoiceField(choices=METHOD_CHOICES)
+    reference = forms.CharField(max_length=100, required=False, label="Reference (optional)",
+                                help_text="Bank transfer or POS slip reference")
+
+
+class RefundForm(forms.Form):
+    amount = forms.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0.01"), label="Amount (₦)")
+    method = forms.ChoiceField(choices=METHOD_CHOICES, label="How was it paid back?")
+    reason = forms.CharField(max_length=300, widget=forms.Textarea(attrs={"rows": 2}))
+
+
+class ReversalForm(forms.Form):
+    reason = forms.CharField(max_length=300, widget=forms.Textarea(attrs={"rows": 2}))

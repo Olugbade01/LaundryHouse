@@ -20,7 +20,11 @@
             <td class="text-end">{{ item.quantity }}</td><td class="text-end">{{ item.line_total|naira }}</td></tr>
       {% endfor %}
     </tbody>
-    <tfoot><tr><th colspan="2">Total</th><th class="text-end">{{ order.total|naira }}</th></tr></tfoot>
+    <tfoot>
+      <tr><th colspan="2">Total</th><th class="text-end">{{ order.total|naira }}</th></tr>
+      <tr><td colspan="2">Paid</td><td class="text-end">{{ order.net_paid|naira }}</td></tr>
+      <tr><th colspan="2">Balance</th><th class="text-end">{{ order.balance|naira }}</th></tr>
+    </tfoot>
   </table>
   <p class="small text-center">Keep this ticket. Use your order number and phone number to track your order.</p>
 </div>

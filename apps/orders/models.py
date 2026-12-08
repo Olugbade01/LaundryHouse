@@ -24,6 +24,16 @@ class OrderQuerySet(models.QuerySet):
         # A subquery (not a join) so later sums, e.g. payments, don't double count.
         return self.annotate(total=Coalesce(Subquery(line_totals, output_field=MONEY), Value(Decimal("0.00"))))
 
+    def with_balance(self):
+        """Adds `total`, `net_paid` and `balance` (= total - net paid). Calculated, never stored."""
+        from apps.finance.models import Transaction
+
+        paid = (Transaction.objects.filter(order=OuterRef("pk")).values("order")
+                .annotate(s=Sum("amount")).values("s"))
+        return self.with_total().annotate(
+            net_paid=Coalesce(Subquery(paid, output_field=MONEY), Value(Decimal("0.00")))
+        ).annotate(balance=F("total") - F("net_paid"))
+
 
 class Order(models.Model):
     class Status(models.TextChoices):

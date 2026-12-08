@@ -41,7 +41,8 @@ a public website, a customer portal, and a staff/owner dashboard.
 - **CollectionApproval** (append-only): order, approved_by (owner), balance_at_approval, reason, approved_at. Covers one hand-over.
 - **Transaction** (append-only ledger): order, type (payment/refund/reversal), signed amount,
   method (cash/bank_transfer/pos; online later), reference, recorded_by, recorded_at, reason, reverses (FK).
-- **Receipt**: receipt_number, transaction (one-to-one), kind (payment/refund), issued_at, issued_by.
+- **Receipt**: receipt_number, transaction (one-to-one), kind (payment/refund), order_total_at_issue, balance_after
+  (snapshots printed on the document), issued_at, issued_by.
 - **Notification**: user, order, message, created_at, read_at.
 - **AuditLog** (append-only): actor, action, object_type, object_id, details (JSON), ip_address, created_at.
 
@@ -56,7 +57,8 @@ a public website, a customer portal, and a staff/owner dashboard.
   total = Σ(quantity × unit_price); net paid = Σ(transaction.amount); balance = total − net paid.
 - Financial records are never edited or deleted (enforced in model, admin, and a DB trigger).
   Mistakes are fixed by a reversal entry plus a new correct entry.
-- Overpayment is refused (order row locked during the check).
+- Overpayment is refused (order row locked during the check). Item changes may not drop the total below net paid
+  (refund first). Reversals can't leave net paid below ₦0 or above the total. No money is recorded on cancelled orders.
 - Refunds, reversals, cancellations, price changes: **Owner only**, reason required.
 - Item edits: Staff may edit until any payment transaction exists; after that Owner only,
   even if the payment was later reversed. Edits after payment are audit-logged.

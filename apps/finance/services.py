@@ -1,0 +1,137 @@
+"""
+All money is recorded through these functions. Each one locks the order row first,
+so two people recording money on the same order at the same moment are handled
+one after the other, and the balance checks can't be beaten.
+"""
+
+from decimal import Decimal, InvalidOperation
+
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+
+from apps.accounts.roles import is_shop_staff
+from apps.audit.services import record
+from apps.core.money import format_naira, to_money
+from apps.core.numbers import RECEIPT, format_receipt_number, next_number
+from apps.orders.models import Order
+
+from .models import Receipt, Transaction
+from .queries import net_paid
+
+K = Transaction.Kind
+
+
+def _lock(order):
+    return Order.objects.select_for_update().get(pk=order.pk)
+
+
+def _positive_amount(amount):
+    try:
+        amount = to_money(amount)
+    except (InvalidOperation, ValueError, TypeError) as exc:
+        raise ValidationError("Enter a valid amount.") from exc
+    if amount <= 0:
+        raise ValidationError("The amount must be more than ₦0.00.")
+    return amount
+
+
+def _check_method(method):
+    if method not in Transaction.Method.values:
+        raise ValidationError("Choose how the money was paid.")
+
+
+def _check_open(order):
+    if order.status == Order.Status.CANCELLED:
+        raise ValidationError("This order is cancelled. Money can't be recorded on it.")
+
+
+def _issue_receipt(txn, kind, user):
+    total = txn.order.get_total()
+    return Receipt.objects.create(
+        receipt_number=format_receipt_number(next_number(RECEIPT)),
+        transaction=txn, kind=kind, issued_by=user,
+        order_total_at_issue=total, balance_after=total - net_paid(txn.order),
+    )
+
+
+@transaction.atomic
+def record_payment(user, order, *, amount, method, reference="", request=None):
+    """Staff record money received. Part payments are fine; paying more than the balance is not."""
+    if not is_shop_staff(user):
+        raise PermissionDenied("Only shop staff can record payments.")
+    order = _lock(order)
+    _check_open(order)
+    amount = _positive_amount(amount)
+    _check_method(method)
+    balance = order.get_total() - net_paid(order)
+    if balance <= 0:
+        raise ValidationError("Nothing is owed on this order.")
+    if amount > balance:
+        raise ValidationError(f"That is more than the balance of {format_naira(balance)}. "
+                              "Overpayment isn't allowed.")
+    txn = Transaction.objects.create(order=order, kind=K.PAYMENT, amount=amount, method=method,
+                                     reference=(reference or "").strip(), recorded_by=user)
+    receipt = _issue_receipt(txn, Receipt.Kind.PAYMENT, user)
+    record("payment.record", actor=user, obj=order,
+           details={"transaction": txn.pk, "amount": str(amount), "method": method,
+                    "receipt": receipt.receipt_number}, request=request)
+    return receipt
+
+
+@transaction.atomic
+def issue_refund(user, order, *, amount, method, reason, request=None):
+    """Owner only. Pays money back to the customer and issues a numbered refund slip."""
+    if not user.has_perm("accounts.issue_refund"):
+        raise PermissionDenied("Only the owner can give refunds.")
+    order = _lock(order)
+    _check_open(order)
+    amount = _positive_amount(amount)
+    _check_method(method)
+    if not (reason or "").strip():
+        raise ValidationError("Give a reason for the refund.")
+    paid = net_paid(order)
+    if amount > paid:
+        raise ValidationError(f"You can refund at most {format_naira(paid)}, the amount paid so far.")
+    txn = Transaction.objects.create(order=order, kind=K.REFUND, amount=-amount, method=method,
+                                     reason=reason.strip(), recorded_by=user)
+    slip = _issue_receipt(txn, Receipt.Kind.REFUND, user)
+    record("refund.issue", actor=user, obj=order,
+           details={"transaction": txn.pk, "amount": str(amount), "method": method,
+                    "reason": reason.strip(), "receipt": slip.receipt_number}, request=request)
+    return slip
+
+
+@transaction.atomic
+def reverse_transaction(user, txn, *, reason, request=None):
+    """
+    Owner only. Cancels a payment or refund that was recorded by mistake, by adding an
+    equal and opposite entry. Nothing is deleted. Reversals get no receipt.
+    """
+    if not user.has_perm("accounts.reverse_transaction"):
+        raise PermissionDenied("Only the owner can reverse transactions.")
+    order = _lock(txn.order)
+    _check_open(order)
+    txn = Transaction.objects.get(pk=txn.pk)
+    if txn.kind == K.REVERSAL:
+        raise ValidationError("A reversal can't itself be reversed.")
+    if txn.is_reversed:
+        raise ValidationError("This transaction has already been reversed.")
+    if not (reason or "").strip():
+        raise ValidationError("Give a reason for the reversal.")
+    new_paid = net_paid(order) - txn.amount
+    if new_paid < 0:
+        raise ValidationError("Reverse the refunds on this order first. "
+                              "Otherwise more would have gone out than came in.")
+    if new_paid > order.get_total():
+        raise ValidationError("This would leave the order overpaid.")
+    reversal = Transaction.objects.create(order=order, kind=K.REVERSAL, amount=-txn.amount, reverses=txn,
+                                          method=txn.method, reason=reason.strip(), recorded_by=user)
+    record("transaction.reverse", actor=user, obj=order,
+           details={"reversed": txn.pk, "reversal": reversal.pk, "amount": str(reversal.amount),
+                    "reason": reason.strip()}, request=request)
+    return reversal
+
+
+def receipt_amount(receipt):
+    """The amount to print: always positive (the heading says whether it is a refund)."""
+    return abs(receipt.transaction.amount) if receipt else Decimal("0.00")

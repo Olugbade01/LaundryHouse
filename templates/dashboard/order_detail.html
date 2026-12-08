@@ -40,6 +40,55 @@
 
   <div class="col-12 col-lg-7">
     <div class="card mb-3"><div class="card-body">
+      <h2 class="h6 text-muted">Money</h2>
+      <div class="row text-center mb-3">
+        <div class="col"><div class="small text-muted">Total</div><div class="fw-semibold">{{ order.total|naira }}</div></div>
+        <div class="col"><div class="small text-muted">Paid</div><div class="fw-semibold">{{ order.net_paid|naira }}</div></div>
+        <div class="col"><div class="small text-muted">Balance</div>
+          <div class="fw-bold {% if order.balance > 0 %}text-danger{% else %}text-success{% endif %}">{{ order.balance|naira }}</div></div>
+      </div>
+
+      {% if can_take_payment %}
+      <form method="post" action="{% url 'dashboard:payment_add' order.order_number %}" class="row g-2 mb-3">{% csrf_token %}
+        <div class="col-6 col-sm-4">{{ payment_form.amount|with_class:"form-control" }}</div>
+        <div class="col-6 col-sm-4">{{ payment_form.method|with_class:"form-select" }}</div>
+        <div class="col-12 col-sm-4">{{ payment_form.reference|with_class:"form-control" }}</div>
+        <div class="col-12"><button class="btn btn-success">Record payment</button></div>
+      </form>
+      {% endif %}
+
+      {% if transactions %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>When</th><th>What</th><th class="text-end">Amount</th><th></th></tr></thead>
+          <tbody>
+          {% for t in transactions %}
+            <tr class="{% if t.is_reversed or t.kind == 'reversal' %}text-muted{% endif %}">
+              <td class="small">{{ t.recorded_at|date:"j M, H:i" }}<div>{{ t.recorded_by.full_name }}</div></td>
+              <td class="small">
+                {{ t.get_kind_display }}{% if t.method %} · {{ t.get_method_display }}{% endif %}
+                {% if t.reference %}<div>Ref: {{ t.reference }}</div>{% endif %}
+                {% if t.reason %}<div>{{ t.reason }}</div>{% endif %}
+                {% if t.reverses %}<div>Cancels the {{ t.reverses.get_kind_display|lower }} of {{ t.reverses.recorded_at|date:"j M, H:i" }}</div>{% endif %}
+                {% if t.is_reversed %}<span class="badge text-bg-warning">reversed</span>{% endif %}
+              </td>
+              <td class="text-end">{{ t.amount|naira }}</td>
+              <td class="text-end text-nowrap">
+                {% if t.receipt %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'dashboard:receipt' t.receipt.receipt_number %}">{{ t.receipt.receipt_number }}</a>{% endif %}
+                {% if can_reverse and t.kind != 'reversal' and not t.is_reversed %}
+                  <a class="btn btn-sm btn-outline-danger" href="{% url 'dashboard:transaction_reverse' order.order_number t.pk %}">Reverse</a>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+      {% if can_refund %}<a class="btn btn-sm btn-outline-danger mt-2" href="{% url 'dashboard:refund_add' order.order_number %}">Give a refund</a>{% endif %}
+    </div></div>
+
+    <div class="card mb-3"><div class="card-body">
       <h2 class="h6 text-muted">Items</h2>
       <div class="table-responsive">
         <table class="table table-sm align-middle">

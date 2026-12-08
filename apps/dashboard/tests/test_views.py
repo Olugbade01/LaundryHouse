@@ -96,3 +96,40 @@ class OwnerViewTests(TestCase):
         self.client.post(reverse("dashboard:order_cancel", args=[order.order_number]), {"reason": "Duplicate"})
         order.refresh_from_db()
         self.assertEqual(order.status, Order.Status.CANCELLED)
+
+
+class MoneyViewTests(TestCase):
+    def setUp(self):
+        self.staff = make_staff()
+        self.order = make_order(self.staff, items=[(make_service("Shirt", "500"), 4)])  # ₦2,000
+        self.detail = reverse("dashboard:order_detail", args=[self.order.order_number])
+
+    def test_staff_records_payment_and_sees_receipt(self):
+        self.client.force_login(self.staff)
+        response = self.client.post(reverse("dashboard:payment_add", args=[self.order.order_number]),
+                                    {"amount": "1500", "method": "pos", "reference": "POS-778"}, follow=True)
+        self.assertContains(response, "ALH-R-000001")
+        self.assertContains(response, "Adewumi LaundryHouse")
+        self.assertContains(response, "₦1,500.00")
+        self.assertContains(response, "Payment receipt")
+        self.assertContains(self.client.get(self.detail), "₦500.00")  # balance
+
+    def test_overpayment_shows_an_error(self):
+        self.client.force_login(self.staff)
+        response = self.client.post(reverse("dashboard:payment_add", args=[self.order.order_number]),
+                                    {"amount": "2500", "method": "cash"}, follow=True)
+        self.assertContains(response, "Overpayment isn")
+        self.assertFalse(self.order.transactions.exists())
+
+    def test_refund_slip_is_labelled_refund_and_owner_only(self):
+        from apps.finance.services import record_payment
+        record_payment(self.staff, self.order, amount="2000", method="cash")
+        refund_url = reverse("dashboard:refund_add", args=[self.order.order_number])
+        self.client.force_login(self.staff)
+        self.assertEqual(self.client.get(refund_url).status_code, 403)
+        self.client.force_login(make_owner())
+        response = self.client.post(refund_url, {"amount": "300", "method": "cash", "reason": "Button lost"},
+                                    follow=True)
+        self.assertContains(response, "REFUND")
+        self.assertContains(response, "ALH-R-000002")
+        self.assertContains(response, "Button lost")

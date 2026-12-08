@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% load core_tags %}
+{% block title %}Reverse | {{ block.super }}{% endblock %}
+{% block content %}
+<div class="form-narrow">
+  <h1 class="h4 mb-3">Reverse a {{ txn.get_kind_display|lower }}</h1>
+  <p>{{ order.order_number }}: {{ txn.get_kind_display }} of {{ txn.amount|naira }}
+     recorded {{ txn.recorded_at|date:"j M Y, H:i" }} by {{ txn.recorded_by.full_name }}.</p>
+  <p class="small text-muted">Use this only for a mistake (e.g. wrong amount or wrong order). Nothing is deleted:
+     an opposite entry is added, and both stay on the record. Then record the correct entry if needed.</p>
+  <form method="post">{% csrf_token %}
+    {% include "includes/form_fields.html" %}
+    <button class="btn btn-danger" type="submit">Reverse it</button>
+  </form>
+  <p class="mt-3 text-center"><a href="{% url 'dashboard:order_detail' order.order_number %}">Back to order</a></p>
+</div>
+{% endblock %}

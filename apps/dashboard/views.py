@@ -11,6 +11,8 @@ from django.views.decorators.http import require_POST
 from apps.accounts.roles import owner_required, staff_required
 from apps.catalog import services as catalog
 from apps.catalog.models import Service
+from apps.finance import services as finance
+from apps.finance.models import Receipt, Transaction
 from apps.orders import services as orders
 from apps.orders.models import Order, OrderItem
 
@@ -22,7 +24,7 @@ def _errors(exc):
 
 
 def _get_order(number):
-    return get_object_or_404(Order.objects.with_total(), order_number=number)
+    return get_object_or_404(Order.objects.with_balance(), order_number=number)
 
 
 # ---------- Orders ----------
@@ -30,7 +32,7 @@ def _get_order(number):
 @staff_required
 def order_list(request):
     filter_form = forms.OrderFilterForm(request.GET or None)
-    qs = Order.objects.with_total().select_related("customer")
+    qs = Order.objects.with_balance().select_related("customer")
     if filter_form.is_valid() and filter_form.cleaned_data["status"]:
         qs = qs.filter(status=filter_form.cleaned_data["status"])
     return render(request, "dashboard/order_list.html", {"orders": qs[:100], "filter_form": filter_form})
@@ -72,6 +74,13 @@ def order_detail(request, number):
         "add_item_form": forms.AddItemForm(),
         "next_statuses": [(s, Order.Status(s).label) for s in next_statuses],
         "can_cancel": request.user.has_perm("accounts.cancel_order") and order.status not in orders.CLOSED,
+        "transactions": order.transactions.select_related("recorded_by", "receipt", "reverses"),
+        "payment_form": forms.PaymentForm(initial={"amount": order.balance if order.balance > 0 else None}),
+        "can_take_payment": order.balance > 0 and order.status != Order.Status.CANCELLED,
+        "can_refund": request.user.has_perm("accounts.issue_refund") and order.net_paid > 0
+                      and order.status != Order.Status.CANCELLED,
+        "can_reverse": request.user.has_perm("accounts.reverse_transaction")
+                       and order.status != Order.Status.CANCELLED,
     })
 
 
@@ -160,6 +169,67 @@ def order_ticket(request, number):
     order = _get_order(number)
     return render(request, "dashboard/order_ticket.html",
                   {"order": order, "items": order.items.select_related("service")})
+
+
+# ---------- Money ----------
+
+@staff_required
+@require_POST
+def payment_add(request, number):
+    order = _get_order(number)
+    form = forms.PaymentForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Enter an amount and choose how it was paid.")
+        return redirect("dashboard:order_detail", number=number)
+    try:
+        receipt = finance.record_payment(request.user, order, request=request, **form.cleaned_data)
+    except ValidationError as exc:
+        messages.error(request, _errors(exc))
+        return redirect("dashboard:order_detail", number=number)
+    messages.success(request, f"Payment recorded. Receipt {receipt.receipt_number}.")
+    return redirect("dashboard:receipt", receipt_number=receipt.receipt_number)
+
+
+@owner_required
+def refund_add(request, number):
+    order = _get_order(number)
+    form = forms.RefundForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            slip = finance.issue_refund(request.user, order, request=request, **form.cleaned_data)
+        except ValidationError as exc:
+            form.add_error(None, _errors(exc))
+        else:
+            messages.success(request, f"Refund recorded. Refund slip {slip.receipt_number}.")
+            return redirect("dashboard:receipt", receipt_number=slip.receipt_number)
+    return render(request, "dashboard/refund_add.html", {"order": order, "form": form})
+
+
+@owner_required
+def transaction_reverse(request, number, txn_id):
+    order = _get_order(number)
+    txn = get_object_or_404(Transaction, pk=txn_id, order=order)
+    form = forms.ReversalForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            finance.reverse_transaction(request.user, txn, reason=form.cleaned_data["reason"], request=request)
+        except ValidationError as exc:
+            form.add_error(None, _errors(exc))
+        else:
+            messages.success(request, "Transaction reversed.")
+            return redirect("dashboard:order_detail", number=number)
+    return render(request, "dashboard/transaction_reverse.html", {"order": order, "txn": txn, "form": form})
+
+
+@staff_required
+def receipt(request, receipt_number):
+    """Printable payment receipt or refund slip."""
+    receipt = get_object_or_404(
+        Receipt.objects.select_related("transaction__order", "transaction__recorded_by", "issued_by"),
+        receipt_number=receipt_number)
+    return render(request, "dashboard/receipt.html",
+                  {"receipt": receipt, "order": receipt.transaction.order,
+                   "amount": finance.receipt_amount(receipt)})
 
 
 # ---------- Services and prices ----------

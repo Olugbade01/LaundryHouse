@@ -1,0 +1,35 @@
+{% extends "base.html" %}{% load core_tags %}
+{% block title %}{{ receipt.receipt_number }} | {{ block.super }}{% endblock %}
+{% block content %}
+<div class="ticket mx-auto" style="max-width: 24rem">
+  <div class="text-center mb-3">
+    <h1 class="h4 mb-0">{{ BUSINESS_NAME }}</h1>
+    {% if receipt.kind == "refund" %}
+      <div class="fs-4 fw-bold text-danger border border-danger mt-2">REFUND</div>
+    {% else %}
+      <div class="small">Payment receipt</div>
+    {% endif %}
+  </div>
+  <table class="table table-sm">
+    <tr><th>{% if receipt.kind == "refund" %}Refund slip{% else %}Receipt{% endif %} no.</th><td class="text-end fw-bold">{{ receipt.receipt_number }}</td></tr>
+    <tr><th>Date</th><td class="text-end">{{ receipt.issued_at|date:"j M Y, H:i" }}</td></tr>
+    <tr><th>Order</th><td class="text-end">{{ order.order_number }}</td></tr>
+    <tr><th>Customer</th><td class="text-end">{{ order.customer_name }}<br>{{ order.customer_phone|phone_display }}</td></tr>
+    <tr><th>{% if receipt.kind == "refund" %}Amount refunded{% else %}Amount paid{% endif %}</th><td class="text-end fs-5 fw-bold">{{ amount|naira }}</td></tr>
+    <tr><th>Method</th><td class="text-end">{{ receipt.transaction.get_method_display }}</td></tr>
+    {% if receipt.transaction.reference %}<tr><th>Reference</th><td class="text-end">{{ receipt.transaction.reference }}</td></tr>{% endif %}
+    {% if receipt.transaction.reason %}<tr><th>Reason</th><td class="text-end">{{ receipt.transaction.reason }}</td></tr>{% endif %}
+    <tr><th>Order total</th><td class="text-end">{{ receipt.order_total_at_issue|naira }}</td></tr>
+    <tr><th>Balance after this</th><td class="text-end">{{ receipt.balance_after|naira }}</td></tr>
+    <tr><th>{% if receipt.kind == "refund" %}Authorised by{% else %}Received by{% endif %}</th><td class="text-end">{{ receipt.issued_by.full_name }}</td></tr>
+  </table>
+  {% if receipt.transaction.is_reversed %}
+    <div class="alert alert-warning small">This {{ receipt.get_kind_display|lower }} was later reversed on {{ receipt.transaction.reversed_by.recorded_at|date:"j M Y" }}.</div>
+  {% endif %}
+  <p class="small text-center">Thank you.</p>
+</div>
+<div class="text-center d-print-none mt-3">
+  <button class="btn btn-primary" onclick="window.print()">Print</button>
+  <a class="btn btn-outline-secondary" href="{% url 'dashboard:order_detail' order.order_number %}">Back to order</a>
+</div>
+{% endblock %}
