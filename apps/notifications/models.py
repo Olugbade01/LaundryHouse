@@ -28,6 +28,10 @@ class Notification(models.Model):
     email_to = models.EmailField(blank=True)
     emailed_at = models.DateTimeField(null=True, blank=True)
     email_error = models.CharField(max_length=300, blank=True)
+    # WhatsApp is sent by staff from the shop phone (tap to send), then marked here.
+    whatsapp_sent_at = models.DateTimeField(null=True, blank=True)
+    whatsapp_sent_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                                         on_delete=models.PROTECT, related_name="+")
 
     class Meta:
         ordering = ["-created_at", "-id"]
@@ -35,3 +39,10 @@ class Notification(models.Model):
 
     def __str__(self):
         return f"{self.order}: {self.get_kind_display()}"
+
+    @property
+    def whatsapp_link(self):
+        """wa.me link with the message ready for staff to send (see services.whatsapp_link)."""
+        from .services import whatsapp_link
+
+        return whatsapp_link(self)

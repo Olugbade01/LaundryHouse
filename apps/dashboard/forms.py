@@ -24,6 +24,8 @@ def active_services():
 class NewOrderForm(forms.Form):
     customer_name = forms.CharField(max_length=150)
     customer_phone = forms.CharField(max_length=30, label="Phone number")
+    customer_whatsapp = forms.CharField(max_length=30, required=False, label="WhatsApp number (optional)",
+                                        help_text="Leave empty if it is the same as the phone number.")
     customer_email = forms.EmailField(required=False, label="Email (optional)")
     account_email = forms.EmailField(
         required=False, label="Link to customer account (optional)",
@@ -39,6 +41,15 @@ class NewOrderForm(forms.Form):
     def clean_customer_phone(self):
         try:
             return normalize_phone(self.cleaned_data["customer_phone"])
+        except ValueError as exc:
+            raise forms.ValidationError(str(exc)) from exc
+
+    def clean_customer_whatsapp(self):
+        raw = self.cleaned_data.get("customer_whatsapp", "").strip()
+        if not raw:
+            return ""
+        try:
+            return normalize_phone(raw)
         except ValueError as exc:
             raise forms.ValidationError(str(exc)) from exc
 
@@ -195,3 +206,7 @@ class CollectForm(forms.Form):
 class ApprovalForm(forms.Form):
     reason = forms.CharField(max_length=300, widget=forms.Textarea(attrs={"rows": 2}),
                              help_text="Why the customer may take items before paying in full")
+
+
+class CloseOrderForm(forms.Form):
+    note = forms.CharField(max_length=300, required=False, label="Note (optional)")

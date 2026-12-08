@@ -68,6 +68,7 @@ class User(AbstractBaseUser, PermissionsMixin):
             ("edit_paid_order_items", "Can edit order items after a payment"),
             ("approve_collection_with_balance", "Can approve collection while money is owed"),
             ("approve_guest_link", "Can approve phone-only guest order links"),
+            ("close_order", "Can close orders as Delivered/Collected"),
         ]
 
     def __str__(self):

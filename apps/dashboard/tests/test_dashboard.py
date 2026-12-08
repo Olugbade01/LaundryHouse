@@ -106,7 +106,9 @@ class UndeliveredTests(Setup):
 class OverviewTests(Setup):
     def test_status_counts_and_page(self):
         stats = queries.overview()
-        self.assertEqual((stats["received"], stats["processing"], stats["ready"]), (2, 0, 0))
+        # c is fully handed over and paid, but stays open until the owner closes it.
+        self.assertEqual((stats["received"], stats["processing"], stats["ready"]), (3, 0, 0))
+        self.assertEqual(list(queries.ready_to_close()), [self.c])
         self.client.force_login(self.staff)
         response = self.client.get(reverse("dashboard:home"))
         self.assertContains(response, "₦1,100.00")

@@ -12,6 +12,7 @@
       <h2 class="h6 text-muted">Customer</h2>
       <p class="mb-1"><strong>{{ order.customer_name }}</strong></p>
       <p class="mb-1">{{ order.customer_phone|phone_display }}</p>
+      {% if order.customer_whatsapp and order.customer_whatsapp != order.customer_phone %}<p class="mb-1">WhatsApp: {{ order.customer_whatsapp|phone_display }}</p>{% endif %}
       {% if order.customer_email %}<p class="mb-1">{{ order.customer_email }}</p>{% endif %}
       <p class="mb-0 small text-muted">{% if order.is_guest %}Guest order{% else %}Linked to account {{ order.customer.email }}{% endif %}</p>
       {% if order.notes %}<p class="mt-2 mb-0 small">{{ order.notes|linebreaksbr }}</p>{% endif %}
@@ -23,6 +24,25 @@
       <a class="btn btn-outline-secondary" href="{% url 'dashboard:order_ticket' order.order_number %}">Drop-off ticket</a>
       {% if can_cancel %}<a class="btn btn-outline-danger" href="{% url 'dashboard:order_cancel' order.order_number %}">Cancel order</a>{% endif %}
     </div>
+
+    {% if order.status == "collected" %}
+      <div class="alert alert-success small">Closed by the owner. Nothing on this order can be changed.</div>
+    {% elif order.status != "cancelled" %}
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="h6 text-muted">Close order</h2>
+      {% if close_problems %}
+        <p class="small mb-0">Can be closed when: {{ close_problems|join:" " }}</p>
+      {% elif can_close %}
+        <p class="small">Everything is handed over and paid. Closing marks it Delivered/Collected, and nothing on it can be changed afterwards.</p>
+        <form method="post" action="{% url 'dashboard:order_close' order.order_number %}" class="d-flex flex-wrap gap-2">{% csrf_token %}
+          <input class="form-control" name="note" placeholder="Note (optional)" maxlength="300" style="max-width: 20rem">
+          <button class="btn btn-success" type="submit">Close order</button>
+        </form>
+      {% else %}
+        <p class="small mb-0 text-success">Everything is handed over and paid. Waiting for the owner to close it.</p>
+      {% endif %}
+    </div></div>
+    {% endif %}
 
     {% if next_statuses %}
     <div class="card mb-3"><div class="card-body">
@@ -158,7 +178,16 @@
         {% for n in notifications %}
           <li class="mb-1">{{ n.created_at|date:"j M Y, H:i" }}: <strong>{{ n.get_kind_display }}</strong>
             {% if n.email_to %}· email {% if n.emailed_at %}sent to {{ n.email_to }}{% elif n.email_error %}<span class="text-danger">failed ({{ n.email_error }})</span>{% else %}waiting{% endif %}{% else %}· no email address{% endif %}
-            {% if n.user_id %}· in account{% if n.read_at %}, read{% endif %}{% endif %}</li>
+            {% if n.user_id %}· in account{% if n.read_at %}, read{% endif %}{% endif %}
+            {% if n.whatsapp_sent_at %}· WhatsApp sent by {{ n.whatsapp_sent_by.get_short_name }}
+            {% elif order.customer_whatsapp %}
+              <div class="d-flex gap-2 mt-1">
+                <a class="btn btn-sm btn-success" href="{{ n.whatsapp_link }}" target="_blank" rel="noopener">Send on WhatsApp</a>
+                <form method="post" action="{% url 'dashboard:whatsapp_sent' order.order_number n.pk %}">{% csrf_token %}
+                  <button class="btn btn-sm btn-outline-secondary" type="submit">Mark as sent</button>
+                </form>
+              </div>
+            {% endif %}</li>
         {% empty %}
           <li class="text-muted">None yet.</li>
         {% endfor %}

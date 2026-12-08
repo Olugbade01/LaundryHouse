@@ -1,6 +1,7 @@
 """
 Customer notifications: order received, ready for collection, payment recorded,
-order cancelled, refund issued. In-app (for orders on an account) and email.
+order cancelled, refund issued. In-app and email for account holders. Guests get
+no email: staff send their messages on WhatsApp from the shop phone (tap to send).
 
 notify() is called by the order and money services inside their transaction. The
 in-app row is saved with that change (and rolled back with it). The email is sent only
@@ -9,14 +10,18 @@ email failure never undoes the change; it is written on the notification instead
 """
 
 import logging
+from urllib.parse import quote
 
 from django.conf import settings
+from django.core.exceptions import PermissionDenied
 from django.core.mail import send_mail
 from django.db import transaction
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.accounts.roles import is_shop_staff
+from apps.audit.services import record
 from apps.core.money import format_naira
 from apps.finance.queries import order_money
 
@@ -50,10 +55,13 @@ def _message(kind, order, receipt=None):
 
 
 def _email_address(order):
-    """Account holders: their verified login email. Guests: the email given at the shop, if any."""
-    if order.customer_id:
-        return order.customer.email if order.customer.email_verified_at else ""
-    return order.customer_email
+    """
+    Account holders: their verified login email. Guests: no email (owner's decision,
+    2026-12-08). Guest messages are still recorded, for WhatsApp later.
+    """
+    if order.customer_id and order.customer.email_verified_at:
+        return order.customer.email
+    return ""
 
 
 def notify(kind, order, receipt=None):
@@ -101,3 +109,33 @@ def unread_count(user):
 
 def mark_all_read(user):
     Notification.objects.filter(user=user, read_at__isnull=True).update(read_at=timezone.now())
+
+
+# ---------- WhatsApp (sent by staff from the shop phone) ----------
+
+def whatsapp_text(note):
+    """The message to paste into WhatsApp, with the tracking link for guests."""
+    text = f"Hello {note.order.customer_name}, {note.message}"
+    if note.user_id is None:
+        text += f" Track your order: {settings.SITE_URL}{reverse('portal:track')}"
+    return f"{text}\n{settings.BUSINESS_NAME}"
+
+
+def whatsapp_link(note):
+    """Opens WhatsApp with the message ready; staff press send. Empty if there is no number."""
+    digits = "".join(c for c in note.order.customer_whatsapp if c.isdigit())
+    if not digits:
+        return ""
+    return f"https://wa.me/{digits}?text={quote(whatsapp_text(note))}"
+
+
+def mark_whatsapp_sent(user, note, request=None):
+    if not is_shop_staff(user):
+        raise PermissionDenied("Only shop staff can do this.")
+    if note.whatsapp_sent_at is None:
+        note.whatsapp_sent_at = timezone.now()
+        note.whatsapp_sent_by = user
+        note.save(update_fields=["whatsapp_sent_at", "whatsapp_sent_by"])
+        record("notification.whatsapp_sent", actor=user, obj=note.order,
+               details={"notification": note.pk, "kind": note.kind}, request=request)
+    return note

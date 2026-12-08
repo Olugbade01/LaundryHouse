@@ -18,6 +18,7 @@ from apps.catalog import services as catalog
 from apps.catalog.models import Service
 from apps.finance import services as finance
 from apps.finance.models import Receipt, Transaction
+from apps.notifications.models import Notification
 from apps.orders import services as orders
 from apps.orders.models import Order, OrderItem
 
@@ -45,6 +46,8 @@ def home(request):
                                 .order_by("created_at", "id")[:10],
         "received_waiting": queries.live_orders().filter(status=Order.Status.RECEIVED).with_balance()
                                    .order_by("created_at", "id")[:10],
+        "ready_to_close": queries.ready_to_close()[:20],
+        "whatsapp_to_send": queries.whatsapp_to_send()[:20],
     })
 
 
@@ -109,7 +112,8 @@ def order_new(request):
         try:
             order = orders.create_order(
                 request.user, customer_name=data["customer_name"], customer_phone=data["customer_phone"],
-                customer_email=data["customer_email"], account=data["account_email"],
+                customer_email=data["customer_email"], customer_whatsapp=data["customer_whatsapp"],
+                account=data["account_email"],
                 branch=data.get("branch"), notes=data["notes"], items=items, request=request)
         except ValidationError as exc:
             form.add_error(None, _errors(exc))
@@ -136,7 +140,9 @@ def order_detail(request, number):
         "next_statuses": [(s, Order.Status(s).label) for s in next_statuses],
         "can_cancel": request.user.has_perm("accounts.cancel_order") and order.status not in orders.CLOSED,
         "transactions": order.transactions.select_related("recorded_by", "receipt", "reverses"),
-        "notifications": order.notifications.all(),
+        "notifications": order.notifications.select_related("whatsapp_sent_by"),
+        "close_problems": orders.close_problems(order),
+        "can_close": request.user.has_perm("accounts.close_order"),
         "payment_form": forms.PaymentForm(initial={"amount": order.balance if order.balance > 0 else None}),
         "can_take_payment": order.balance > 0 and order.status != Order.Status.CANCELLED,
         "can_refund": request.user.has_perm("accounts.issue_refund") and order.net_paid > 0
@@ -231,6 +237,35 @@ def order_ticket(request, number):
     order = _get_order(number)
     return render(request, "dashboard/order_ticket.html",
                   {"order": order, "items": order.items.select_related("service")})
+
+
+@owner_required
+@require_POST
+def order_close(request, number):
+    """Owner's approval that the order is complete. Nothing on it can change afterwards."""
+    order = _get_order(number)
+    form = forms.CloseOrderForm(request.POST)
+    note = form.cleaned_data["note"] if form.is_valid() else ""
+    try:
+        orders.close_order(request.user, order, note=note, request=request)
+        messages.success(request, f"Order {order.order_number} closed as Delivered/Collected.")
+    except ValidationError as exc:
+        messages.error(request, _errors(exc))
+    return redirect("dashboard:order_detail", number=number)
+
+
+@staff_required
+@require_POST
+def whatsapp_sent(request, number, note_id):
+    """Staff mark a message as sent on WhatsApp (they send it from the shop phone)."""
+    from apps.notifications.services import mark_whatsapp_sent
+
+    note = get_object_or_404(Notification, pk=note_id, order__order_number=number)
+    mark_whatsapp_sent(request.user, note, request=request)
+    messages.success(request, "Marked as sent on WhatsApp.")
+    if request.POST.get("next") == "home":  # the button on the dashboard list
+        return redirect("dashboard:home")
+    return redirect("dashboard:order_detail", number=number)
 
 
 # ---------- Collection ----------

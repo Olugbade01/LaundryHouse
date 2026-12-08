@@ -72,6 +72,8 @@ class Order(models.Model):
     customer_name = models.CharField(max_length=150)
     customer_phone = models.CharField(max_length=20, help_text="Stored as +234...")
     customer_email = models.EmailField(blank=True)
+    # For WhatsApp messages sent by staff. Defaults to the phone number. Stored as +234...
+    customer_whatsapp = models.CharField(max_length=20, blank=True)
     # Change only through orders.services.change_status(), which writes the history.
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.RECEIVED)
     channel = models.CharField(max_length=20, choices=Channel.choices, default=Channel.WALK_IN)

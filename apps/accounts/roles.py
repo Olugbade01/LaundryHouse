@@ -20,6 +20,7 @@ OWNER_ONLY = [
     "change_price",
     "edit_paid_order_items",
     "approve_collection_with_balance",
+    "close_order",
 ]
 
 ROLE_PERMISSIONS = {

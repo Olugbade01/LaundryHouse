@@ -45,19 +45,17 @@ class PartialCollectionTests(CollectionTestCase):
         self.order.refresh_from_db()
         self.assertNotEqual(self.order.status, S.COLLECTED)
 
-    def test_last_hand_over_sets_collected_automatically(self):
+    def test_last_hand_over_does_not_close_the_order(self):
+        """Closing needs the owner's approval (close_order), never automatic."""
         services.change_status(self.staff, self.order, S.PROCESSING)
         services.change_status(self.staff, self.order, S.READY)
         self.pay_all()
         self.collect({self.shirts.pk: 8})
         self.collect({self.shirts.pk: 4, self.gowns.pk: 2})
         self.order.refresh_from_db()
-        self.assertEqual(self.order.status, S.COLLECTED)
+        self.assertEqual(self.order.status, S.READY)
         self.assertEqual(self.counts(), (14, 14, 0))
-        last = self.order.status_history.last()
-        self.assertEqual((last.from_status, last.to_status, last.changed_by), (S.READY, S.COLLECTED, self.staff))
-        self.assertIn("Automatic", last.note)
-        self.assertTrue(AuditLog.objects.filter(action="order.status", details__automatic=True).exists())
+        self.assertTrue(services.is_ready_to_close(self.order))
         self.assertEqual(AuditLog.objects.filter(action="order.collect").count(), 2)
 
     def test_cannot_collect_more_than_is_left(self):

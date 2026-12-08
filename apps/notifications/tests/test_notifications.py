@@ -38,12 +38,11 @@ class EventTests(TestCase):
         note.refresh_from_db()
         self.assertIsNotNone(note.emailed_at)
 
-    def test_guest_with_email_gets_email_only_with_a_tracking_link(self):
+    def test_guests_are_never_emailed_even_if_an_email_was_typed(self):
         order = self.order(customer_email="guest@example.com")
         note = Notification.objects.get(order=order)
-        self.assertIsNone(note.user)
-        self.assertEqual(mail.outbox[0].to, ["guest@example.com"])
-        self.assertIn(reverse("portal:track"), mail.outbox[0].body)
+        self.assertEqual((note.user, note.email_to), (None, ""))
+        self.assertEqual(mail.outbox, [])
 
     def test_guest_without_email_gets_a_record_but_no_email(self):
         order = self.order()
@@ -141,3 +140,44 @@ class PortalMessagesTests(TestCase):
         response = self.client.get(reverse("dashboard:order_detail", args=[self.ada_order.order_number]))
         self.assertContains(response, "Messages to the customer")
         self.assertContains(response, "Order received")
+
+
+class WhatsAppTests(TestCase):
+    """Guests get no email; staff send their messages on WhatsApp from the shop phone."""
+
+    def setUp(self):
+        self.staff = make_staff()
+
+    def test_whatsapp_defaults_to_the_phone_or_can_be_different(self):
+        same = make_order(self.staff)
+        other = make_order(self.staff, customer_whatsapp="0809 999 9999")
+        self.assertEqual(same.customer_whatsapp, "+2348031234567")
+        self.assertEqual(other.customer_whatsapp, "+2348099999999")
+
+    def test_link_opens_whatsapp_with_the_message_and_tracking_link(self):
+        order = make_order(self.staff, customer_whatsapp="08099999999")
+        link = Notification.objects.get(order=order).whatsapp_link
+        self.assertTrue(link.startswith("https://wa.me/2348099999999?text="))
+        self.assertIn(order.order_number, link)
+        self.assertIn("track", link)
+
+    def test_guest_messages_wait_on_the_dashboard_until_marked_sent(self):
+        from apps.dashboard.queries import whatsapp_to_send
+
+        order = make_order(self.staff)
+        make_order(self.staff, account=make_user("ada@example.com"))  # account holder: not in the list
+        note = Notification.objects.get(order=order)
+        self.assertEqual(list(whatsapp_to_send()), [note])
+        self.client.force_login(self.staff)
+        self.assertContains(self.client.get(reverse("dashboard:home")), "WhatsApp messages to send")
+        self.client.post(reverse("dashboard:whatsapp_sent", args=[order.order_number, note.pk]), {"next": "home"})
+        note.refresh_from_db()
+        self.assertEqual(note.whatsapp_sent_by, self.staff)
+        self.assertEqual(list(whatsapp_to_send()), [])
+
+    def test_customers_cannot_mark_messages(self):
+        order = make_order(self.staff)
+        note = Notification.objects.get(order=order)
+        self.client.force_login(make_user("ada@example.com"))
+        response = self.client.post(reverse("dashboard:whatsapp_sent", args=[order.order_number, note.pk]))
+        self.assertEqual(response.status_code, 403)

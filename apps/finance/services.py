@@ -45,6 +45,8 @@ def _check_method(method):
 def _check_open(order):
     if order.status == Order.Status.CANCELLED:
         raise ValidationError("This order is cancelled. Money can't be recorded on it.")
+    if order.status == Order.Status.COLLECTED:
+        raise ValidationError("This order is closed. Nothing on it can be changed.")
 
 
 def _issue_receipt(txn, kind, user):

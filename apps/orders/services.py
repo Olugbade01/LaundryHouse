@@ -94,10 +94,11 @@ def _add_item(order, service_id, quantity, description=""):
 
 @transaction.atomic
 def create_order(user, *, customer_name, customer_phone, items, customer_email="", account=None,
-                 branch=None, notes="", request=None):
+                 branch=None, notes="", customer_whatsapp="", request=None):
     """
     Staff create a walk-in order. `account` links it to a customer account; leave it empty
     for a guest order. `items` is a list of dicts: service_id, quantity, description.
+    `customer_whatsapp` defaults to the phone number.
     """
     _require_staff(user)
     if not (customer_name or "").strip():
@@ -106,6 +107,10 @@ def create_order(user, *, customer_name, customer_phone, items, customer_email="
         phone = normalize_phone(customer_phone)
     except ValueError as exc:
         raise ValidationError(str(exc)) from exc
+    try:
+        whatsapp = normalize_phone(customer_whatsapp) if (customer_whatsapp or "").strip() else phone
+    except ValueError as exc:
+        raise ValidationError(f"WhatsApp number: {exc}") from exc
     if not items:
         raise ValidationError("Add at least one item.")
     if account is not None and not account.is_active:
@@ -116,6 +121,7 @@ def create_order(user, *, customer_name, customer_phone, items, customer_email="
         customer=account,
         customer_name=customer_name.strip(),
         customer_phone=phone,
+        customer_whatsapp=whatsapp,
         customer_email=(customer_email or (account.email if account else "")).strip().lower(),
         channel=Order.Channel.WALK_IN,
         branch=branch,
@@ -265,7 +271,7 @@ def collect_items(user, order, *, quantities, collected_by_name, note="", reques
     """
     Record a hand-over. `quantities` maps order item id -> how many are taken now.
     Refused while money is owed, unless the owner has approved this hand-over.
-    When every item has been collected, the status becomes Delivered/Collected automatically.
+    Collecting the last item does NOT close the order: the owner does that with close_order().
     """
     _require_staff(user)
     order = _lock(order)
@@ -304,11 +310,43 @@ def collect_items(user, order, *, quantities, collected_by_name, note="", reques
     record("order.collect", actor=user, obj=order,
            details={"collection": collection.pk, "lines": {str(i.pk): q for i, q in lines},
                     "with_approval": approval.pk if approval else None}, request=request)
-
-    # Everything handed over? Then the order is done.
-    if not order.items.with_collected().filter(remaining__gt=0).exists():
-        from_status = order.status
-        _set_status(order, S.COLLECTED, user, "Automatic: all items collected")
-        record("order.status", actor=user, obj=order,
-               details={"from": from_status, "to": S.COLLECTED, "automatic": True}, request=request)
     return collection
+
+
+# ---------- Closing (owner approval; after this nothing on the order can change) ----------
+
+def close_problems(order):
+    """Reasons the order can't be closed yet. An empty list means it is ready to close."""
+    if order.status in CLOSED:
+        return [f"The order is already {order.get_status_display().lower()}."]
+    problems = []
+    remaining = sum(i.remaining for i in order.items.with_collected())
+    if remaining:
+        problems.append(f"{remaining} item{'s' if remaining != 1 else ''} not yet handed over.")
+    balance = _balance(order)
+    if balance > 0:
+        problems.append(f"{format_naira(balance)} is still owed.")
+    return problems
+
+
+def is_ready_to_close(order):
+    return not close_problems(order)
+
+
+@transaction.atomic
+def close_order(user, order, note="", request=None):
+    """
+    Owner only. Marks the order Delivered/Collected once every item is handed over and
+    nothing is owed. After this, nothing on the order can change (items, money, hand-overs, status).
+    """
+    if not user.has_perm("accounts.close_order"):
+        raise PermissionDenied("Only the owner can close orders.")
+    order = _lock(order)
+    problems = close_problems(order)
+    if problems:
+        raise ValidationError(" ".join(problems))
+    from_status = order.status
+    _set_status(order, S.COLLECTED, user, (note or "").strip() or "Closed by the owner")
+    record("order.close", actor=user, obj=order, details={"from": from_status, "note": (note or "").strip()},
+           request=request)
+    return order

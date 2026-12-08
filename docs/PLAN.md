@@ -35,7 +35,7 @@ a public website, a customer portal, and a staff/owner dashboard.
   One request per customer per order (a rejected one can't be repeated online; the customer asks at the shop).
 - **Service**: name, category, pricing_unit (per item in v1), current_price, is_active.
 - **PriceChange** (append-only): service, old_price, new_price, changed_by, changed_at, reason.
-- **Order**: order_number, customer (nullable FK User), customer_name, customer_phone (stored once, normalised to +234…), customer_email, status, created_by, channel, branch (nullable), created_at, notes.
+- **Order**: order_number, customer (nullable FK User), customer_name, customer_phone (stored once, normalised to +234…), customer_whatsapp (defaults to the phone), customer_email, status, created_by, channel, branch (nullable), created_at, notes.
 - **OrderItem**: order, service, description, quantity, unit_price (copied from catalog server-side).
 - **OrderStatusHistory** (append-only): order, from_status, to_status, changed_by, changed_at, note.
 - **Collection** (append-only): order, handed_over_by, collected_by_name, collected_at, note, approval (one-to-one, nullable).
@@ -45,15 +45,19 @@ a public website, a customer portal, and a staff/owner dashboard.
   method (cash/bank_transfer/pos; online later), reference, recorded_by, recorded_at, reason, reverses (FK).
 - **Receipt**: receipt_number, transaction (one-to-one), kind (payment/refund), order_total_at_issue, balance_after
   (snapshots printed on the document), issued_at, issued_by.
-- **Notification**: user (empty for guests), order, kind, message, created_at, read_at, email_to, emailed_at, email_error.
+- **Notification**: user (empty for guests), order, kind, message, created_at, read_at, email_to, emailed_at, email_error, whatsapp_sent_at, whatsapp_sent_by.
 - **SiteProfile** (one row): tagline, about, address, opening_hours, phone, whatsapp, email, map_url, show_prices. Owner-edited, audit-logged.
 - **AuditLog** (append-only): actor, action, object_type, object_id, details (JSON), ip_address, created_at.
 
 ## Business rules
 - Order statuses: Received, Processing, Ready for collection, Delivered/Collected, Cancelled.
   Every change goes through one service function that writes OrderStatusHistory.
-- Manual status moves: Received → Processing → Ready for collection, or one step back to fix a mistake.
-  Delivered/Collected is set only by collection; Cancelled only by the owner's cancel action.
+- Manual status moves: Received → Processing → Ready for collection, or one step back to fix a mistake
+  (confirmed by the owner 2026-12-08).
+  Delivered/Collected is set only by the owner closing the order; Cancelled only by the owner's cancel action.
+- **Closing (owner, 2026-12-08):** an order is completed only when the owner closes it, and only once every item is
+  handed over and the balance is ₦0.00. After closing, nothing on the order can change: no items, payments, refunds,
+  reversals, hand-overs or status moves. Mistakes must be caught before the owner closes.
 - Items can't be changed on collected or cancelled orders. An order always keeps at least one item.
 - Every order stores customer name + phone, guest or not.
 - Totals and balances are **always calculated, never stored or typed**:
@@ -66,8 +70,8 @@ a public website, a customer portal, and a staff/owner dashboard.
 - Item edits: Staff may edit until any payment transaction exists; after that Owner only,
   even if the payment was later reversed. Edits after payment are audit-logged.
 - Collection: refused unless balance is ₦0.00 or an owner CollectionApproval exists (recorded).
-  Cannot collect more than outstanding. When everything is collected, status changes to
-  Delivered/Collected automatically (history row by the handing-over staff, noted as automatic).
+  Cannot collect more than outstanding. Hand-overs are permanent (no corrections, owner 2026-12-08).
+  Collecting the last item does not close the order; the owner does that (see Closing).
 - Cancellation: Owner only, and only when net paid = ₦0.00 (refund/reverse first) and nothing has been handed over.
 - Collection can happen at any open status (Received, Processing, Ready). An owner approval lapses if the balance
   rises after it was given. Item quantities can't drop below what was handed over; collected items can't be removed.
@@ -87,8 +91,10 @@ a public website, a customer portal, and a staff/owner dashboard.
 - Password reset by email: single-use, expiring, rate-limited, same response whether or not the email exists.
 - Login rate-limiting via django-axes (proposed: 5 failures → 15-minute lockout), lockouts audit-logged.
 - Notifications (in-app + email): order received, ready for collection, payment recorded,
-  order cancelled, refund issued. Account holders: in-app + their verified email. Guests: email only,
-  if an email was given at the shop. Sent only after the change is saved; failures are recorded.
+  order cancelled, refund issued. Account holders: in-app + their verified email. Guests: no email (owner, 2026-12-08).
+  Guests get WhatsApp instead: each order has a WhatsApp number (defaults to the phone). Staff tap
+  "Send on WhatsApp" (opens WhatsApp with the message ready) and mark it sent. Automatic sending needs a
+  WhatsApp Business provider (later). Emails are sent only after the change is saved; failures are recorded.
   Messages never include staff reasons or notes.
 - Currency: Nigerian naira, shown as ₦12,500.00.
 
@@ -103,11 +109,13 @@ a public website, a customer portal, and a staff/owner dashboard.
    (sign-up and email verification were brought forward on the owner's request after Phase 2)
 7. Notifications
 8. Public website
-9. Historical import (if needed; ask the owner about source format first)
+9. Historical import: an owner-only option to import records from PDF invoices, if the owner has them;
+   otherwise records start fresh. Sources: a paper book and printed/digital invoices (owner, 2026-12-08).
+   Needs a sample invoice PDF before building.
 10. Hardening, hosting, email provider, nightly backups with off-site copy and a tested restore
 11. Later: online payment and open decisions
 
 ## Open decisions (do not invent; v1 assumption in brackets)
 Pickup/delivery (none) · weighing vs per-item (per item) · deposits (not required) ·
 discounts (none) · branches (one shop, optional field) · notification channels (in-app + email) ·
-online payment provider (later) · hosting and email provider (later) · historical import (ask after Phase 0).
+online payment provider (later) · hosting and email provider (later) · automatic WhatsApp provider (later).

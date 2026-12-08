@@ -6,6 +6,7 @@ from decimal import Decimal
 from django.db.models import Count, Q, Sum
 
 from apps.accounts.models import GuestLinkRequest
+from apps.notifications.models import Notification
 from apps.core.phones import normalize_phone
 from apps.orders.models import Order
 
@@ -89,3 +90,15 @@ def search_orders(qs, text):
         # Part of a number. A leading 0 (local format) is dropped, as phones are stored as +234...
         q |= Q(customer_phone__contains=digits.lstrip("0") or digits)
     return qs.filter(q)
+
+
+def ready_to_close():
+    """Everything handed over and nothing owed, waiting for the owner to close. Oldest first."""
+    return (Order.objects.exclude(status__in=[S.COLLECTED, S.CANCELLED]).with_balance().with_item_counts()
+            .filter(items_in__gt=0, items_undelivered=0, balance=0).order_by("created_at", "id"))
+
+
+def whatsapp_to_send():
+    """Guest messages not yet sent on WhatsApp (guests get no email or in-app message)."""
+    return (Notification.objects.filter(user__isnull=True, whatsapp_sent_at__isnull=True)
+            .exclude(order__customer_whatsapp="").select_related("order").order_by("created_at", "id"))
