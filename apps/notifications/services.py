@@ -1,0 +1,103 @@
+"""
+Customer notifications: order received, ready for collection, payment recorded,
+order cancelled, refund issued. In-app (for orders on an account) and email.
+
+notify() is called by the order and money services inside their transaction. The
+in-app row is saved with that change (and rolled back with it). The email is sent only
+after the change is saved, so nobody is told about something that didn't happen. An
+email failure never undoes the change; it is written on the notification instead.
+"""
+
+import logging
+
+from django.conf import settings
+from django.core.mail import send_mail
+from django.db import transaction
+from django.template.loader import render_to_string
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.core.money import format_naira
+from apps.finance.queries import order_money
+
+from .models import Notification
+
+K = Notification.Kind
+log = logging.getLogger(__name__)
+
+
+def _message(kind, order, receipt=None):
+    money = order_money(order)
+    number = order.order_number
+    owed = money["balance"]
+    still_to_pay = f" Still to pay: {format_naira(owed)}." if owed > 0 else ""
+    if kind == K.RECEIVED:
+        items = sum(i.quantity for i in order.items.all())
+        return (f"We've received your order {number} ({items} item{'s' if items != 1 else ''}). "
+                f"Total: {format_naira(money['total'])}.{still_to_pay}")
+    if kind == K.READY:
+        return f"Your order {number} is ready for collection.{still_to_pay}"
+    if kind == K.PAYMENT:
+        amount = receipt.transaction.amount
+        return (f"We received {format_naira(amount)} for order {number}. "
+                f"Receipt {receipt.receipt_number}.{still_to_pay or ' Fully paid.'}")
+    if kind == K.CANCELLED:
+        return f"Your order {number} has been cancelled. Please contact us if you have any questions."
+    if kind == K.REFUND:
+        amount = -receipt.transaction.amount
+        return f"We have refunded {format_naira(amount)} for order {number}. Refund slip {receipt.receipt_number}."
+    raise ValueError(f"Unknown notification kind: {kind}")
+
+
+def _email_address(order):
+    """Account holders: their verified login email. Guests: the email given at the shop, if any."""
+    if order.customer_id:
+        return order.customer.email if order.customer.email_verified_at else ""
+    return order.customer_email
+
+
+def notify(kind, order, receipt=None):
+    """Record a notification for the order's customer and email it once the change is saved."""
+    note = Notification.objects.create(
+        user=order.customer, order=order, kind=kind,
+        message=_message(kind, order, receipt), email_to=_email_address(order))
+    if note.email_to:
+        transaction.on_commit(lambda: send_email(note.pk))
+    return note
+
+
+def send_email(notification_id):
+    note = Notification.objects.select_related("order", "user").get(pk=notification_id)
+    order = note.order
+    if note.user_id:
+        link = settings.SITE_URL + reverse("portal:order_detail", args=[order.order_number])
+    else:
+        link = settings.SITE_URL + reverse("portal:track")
+    context = {"note": note, "order": order, "name": order.customer_name, "link": link,
+               "business_name": settings.BUSINESS_NAME, "is_guest": not note.user_id}
+    try:
+        send_mail(
+            subject=render_to_string("notifications/emails/subject.txt", context).strip(),
+            message=render_to_string("notifications/emails/body.txt", context),
+            from_email=None,
+            recipient_list=[note.email_to],
+        )
+    except Exception as exc:  # the email provider is down, a bad address, etc.
+        log.exception("Notification email %s failed", note.pk)
+        note.email_error = str(exc)[:300] or exc.__class__.__name__
+        note.save(update_fields=["email_error"])
+        return False
+    note.emailed_at = timezone.now()
+    note.email_error = ""
+    note.save(update_fields=["emailed_at", "email_error"])
+    return True
+
+
+def unread_count(user):
+    if not user.is_authenticated:
+        return 0
+    return Notification.objects.filter(user=user, read_at__isnull=True).count()
+
+
+def mark_all_read(user):
+    Notification.objects.filter(user=user, read_at__isnull=True).update(read_at=timezone.now())

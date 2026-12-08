@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     "apps.finance",
     "apps.dashboard",
     "apps.portal",
+    "apps.notifications",
 ]
 
 # Custom user: email login. Must stay set before any migration exists.
@@ -78,6 +79,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "apps.core.context_processors.business",
                 "apps.accounts.context_processors.roles",
+                "apps.notifications.context_processors.unread",
             ],
         },
     },
@@ -167,6 +169,9 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 
 # Email: printed to the terminal during development.
 # The real email provider is chosen with hosting (Phase 10).
+
+# Start of links in emails, e.g. https://example.com (no slash at the end).
+SITE_URL = env("SITE_URL", default="http://127.0.0.1:8000").rstrip("/")
 
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Adewumi LaundryHouse <no-reply@localhost>")
 

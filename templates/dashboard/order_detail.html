@@ -151,6 +151,19 @@
         {% endfor %}
       </ul>
     </div></div>
+
+    <div class="card mt-3"><div class="card-body">
+      <h2 class="h6 text-muted">Messages to the customer</h2>
+      <ul class="list-unstyled mb-0 small">
+        {% for n in notifications %}
+          <li class="mb-1">{{ n.created_at|date:"j M Y, H:i" }}: <strong>{{ n.get_kind_display }}</strong>
+            {% if n.email_to %}· email {% if n.emailed_at %}sent to {{ n.email_to }}{% elif n.email_error %}<span class="text-danger">failed ({{ n.email_error }})</span>{% else %}waiting{% endif %}{% else %}· no email address{% endif %}
+            {% if n.user_id %}· in account{% if n.read_at %}, read{% endif %}{% endif %}</li>
+        {% empty %}
+          <li class="text-muted">None yet.</li>
+        {% endfor %}
+      </ul>
+    </div></div>
   </div>
 </div>
 {% endblock %}

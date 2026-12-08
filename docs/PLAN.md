@@ -45,7 +45,7 @@ a public website, a customer portal, and a staff/owner dashboard.
   method (cash/bank_transfer/pos; online later), reference, recorded_by, recorded_at, reason, reverses (FK).
 - **Receipt**: receipt_number, transaction (one-to-one), kind (payment/refund), order_total_at_issue, balance_after
   (snapshots printed on the document), issued_at, issued_by.
-- **Notification**: user, order, message, created_at, read_at.
+- **Notification**: user (empty for guests), order, kind, message, created_at, read_at, email_to, emailed_at, email_error.
 - **AuditLog** (append-only): actor, action, object_type, object_id, details (JSON), ip_address, created_at.
 
 ## Business rules
@@ -86,7 +86,9 @@ a public website, a customer portal, and a staff/owner dashboard.
 - Password reset by email: single-use, expiring, rate-limited, same response whether or not the email exists.
 - Login rate-limiting via django-axes (proposed: 5 failures → 15-minute lockout), lockouts audit-logged.
 - Notifications (in-app + email): order received, ready for collection, payment recorded,
-  order cancelled, refund issued.
+  order cancelled, refund issued. Account holders: in-app + their verified email. Guests: email only,
+  if an email was given at the shop. Sent only after the change is saved; failures are recorded.
+  Messages never include staff reasons or notes.
 - Currency: Nigerian naira, shown as ₦12,500.00.
 
 ## Phases

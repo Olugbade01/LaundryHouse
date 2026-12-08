@@ -1,0 +1,1 @@
+{{ note.get_kind_display }}: {{ order.order_number }} | {{ business_name }}

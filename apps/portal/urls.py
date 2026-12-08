@@ -13,4 +13,5 @@ urlpatterns = [
     path("my/add-orders/", views.link_orders, name="link_orders"),
     path("my/add-orders/<str:number>/", views.confirm_found, name="confirm_found"),
     path("my/details/", views.my_details, name="my_details"),
+    path("my/messages/", views.notification_list, name="notifications"),
 ]

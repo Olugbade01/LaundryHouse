@@ -136,6 +136,7 @@ def order_detail(request, number):
         "next_statuses": [(s, Order.Status(s).label) for s in next_statuses],
         "can_cancel": request.user.has_perm("accounts.cancel_order") and order.status not in orders.CLOSED,
         "transactions": order.transactions.select_related("recorded_by", "receipt", "reverses"),
+        "notifications": order.notifications.all(),
         "payment_form": forms.PaymentForm(initial={"amount": order.balance if order.balance > 0 else None}),
         "can_take_payment": order.balance > 0 and order.status != Order.Status.CANCELLED,
         "can_refund": request.user.has_perm("accounts.issue_refund") and order.net_paid > 0

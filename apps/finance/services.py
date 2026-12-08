@@ -13,6 +13,8 @@ from apps.accounts.roles import is_shop_staff
 from apps.audit.services import record
 from apps.core.money import format_naira, to_money
 from apps.core.numbers import RECEIPT, format_receipt_number, next_number
+from apps.notifications.models import Notification
+from apps.notifications.services import notify
 from apps.orders.models import Order
 
 from .models import Receipt, Transaction
@@ -75,6 +77,7 @@ def record_payment(user, order, *, amount, method, reference="", request=None):
     record("payment.record", actor=user, obj=order,
            details={"transaction": txn.pk, "amount": str(amount), "method": method,
                     "receipt": receipt.receipt_number}, request=request)
+    notify(Notification.Kind.PAYMENT, order, receipt)
     return receipt
 
 
@@ -98,6 +101,7 @@ def issue_refund(user, order, *, amount, method, reason, request=None):
     record("refund.issue", actor=user, obj=order,
            details={"transaction": txn.pk, "amount": str(amount), "method": method,
                     "reason": reason.strip(), "receipt": slip.receipt_number}, request=request)
+    notify(Notification.Kind.REFUND, order, slip)
     return slip
 
 

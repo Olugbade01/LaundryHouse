@@ -1,0 +1,10 @@
+{% autoescape off %}Hello {{ name }},
+
+{{ note.message }}
+
+{% if is_guest %}Track your order with the order number and your phone number:
+{{ link }}{% else %}See your order:
+{{ link }}{% endif %}
+
+{{ business_name }}
+{% endautoescape %}

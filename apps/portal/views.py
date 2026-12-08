@@ -19,6 +19,7 @@ from apps.accounts.roles import is_shop_staff
 from apps.core.ratelimit import client_ip, is_rate_limited
 from apps.finance.models import Receipt
 from apps.finance.services import receipt_amount
+from apps.notifications import services as notifications
 from apps.orders.models import Order
 
 from . import forms
@@ -154,3 +155,14 @@ def my_details(request):
         messages.success(request, "Your details are saved.")
         return redirect("portal:my_details")
     return render(request, "portal/my_details.html", {"form": form})
+
+
+@login_required
+def notification_list(request):
+    """The customer's own messages. Opening the page doesn't mark them read; the button does."""
+    if request.method == "POST":
+        notifications.mark_all_read(request.user)
+        return redirect("portal:notifications")
+    return render(request, "portal/notifications.html", {
+        "notes": request.user.notifications.select_related("order")[:100],
+    })

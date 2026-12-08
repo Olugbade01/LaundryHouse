@@ -14,6 +14,8 @@ from apps.core.money import format_naira
 from apps.core.numbers import ORDER, format_order_number, next_number
 from apps.core.phones import normalize_phone
 from apps.finance.queries import has_any_payment, net_paid
+from apps.notifications.models import Notification
+from apps.notifications.services import notify
 
 from .models import Collection, CollectionApproval, CollectionLine, Order, OrderItem, OrderStatusHistory
 
@@ -126,6 +128,7 @@ def create_order(user, *, customer_name, customer_phone, items, customer_email="
                                       note="Order created")
     record("order.create", actor=user, obj=order,
            details={"order_number": order.order_number, "guest": account is None}, request=request)
+    notify(Notification.Kind.RECEIVED, order)
     return order
 
 
@@ -189,6 +192,8 @@ def change_status(user, order, to_status, note="", request=None):
     _set_status(order, to_status, user, note)
     record("order.status", actor=user, obj=order, details={"from": from_status, "to": to_status},
            request=request)
+    if to_status == S.READY:
+        notify(Notification.Kind.READY, order)
     return order
 
 
@@ -210,6 +215,7 @@ def cancel_order(user, order, reason, request=None):
     _set_status(order, S.CANCELLED, user, reason.strip())
     record("order.cancel", actor=user, obj=order, details={"from": from_status, "reason": reason.strip()},
            request=request)
+    notify(Notification.Kind.CANCELLED, order)
     return order
 
 
