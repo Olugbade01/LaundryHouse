@@ -80,7 +80,7 @@ def search_orders(qs, text):
         return qs.filter(order_number__icontains=text)  # an order number, not a phone
     q = (Q(order_number__icontains=text) | Q(customer_name__icontains=text)
          | Q(customer_email__icontains=text) | Q(customer__email__icontains=text)
-         | Q(customer__full_name__icontains=text))
+         | Q(customer__full_name__icontains=text) | Q(import_record__old_reference__icontains=text))
     try:
         q |= Q(customer_phone=normalize_phone(text))
     except ValueError:

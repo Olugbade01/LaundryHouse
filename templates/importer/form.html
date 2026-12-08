@@ -1,0 +1,54 @@
+{% extends "base.html" %}{% load core_tags %}
+{% block title %}Import a record | {{ block.super }}{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">{% if document %}Import from {{ document.original_name }}{% else %}Type in a paper record{% endif %}</h1>
+
+{% for r in earlier %}
+  <div class="alert alert-warning">This same PDF was already imported as
+    <a href="{% url 'dashboard:order_detail' r.order.order_number %}">{{ r.order.order_number }}</a> ({{ r.old_reference }}).</div>
+{% endfor %}
+
+<div class="row g-4">
+  {% if document %}
+  <div class="col-12 col-lg-5 order-lg-2">
+    <div class="card"><div class="card-body">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h6 mb-0">Text read from the PDF</h2>
+        <a class="small" href="{% url 'importer:document_file' document.pk %}" target="_blank">Open PDF</a>
+      </div>
+      {% if document.text %}
+        <pre class="small mb-0" style="white-space: pre-wrap; max-height: 70vh; overflow: auto">{{ document.text }}</pre>
+      {% else %}
+        <p class="small text-muted mb-0">No text found. This is probably a scanned photo. Open the PDF and type the details in.</p>
+      {% endif %}
+    </div></div>
+    {% if guessed %}<p class="small text-muted mt-2">Filled in from the PDF: {{ guessed|join:", " }}. Check each one.</p>{% endif %}
+  </div>
+  {% endif %}
+
+  <div class="col-12 {% if document %}col-lg-7{% else %}col-lg-8{% endif %}">
+    <form method="post">{% csrf_token %}
+      {% include "includes/form_fields.html" %}
+      <h2 class="h5 mt-4">Items on the old record</h2>
+      <p class="small text-muted">Use the prices on the old record, not today's. "Already collected" is how many the
+        customer took before this system. Leave unused rows empty.</p>
+      {{ item_forms.management_form }}
+      {% if item_forms.non_form_errors %}<div class="alert alert-danger">{{ item_forms.non_form_errors|join:" " }}</div>{% endif %}
+      {% for item in item_forms %}
+        <div class="border rounded p-2 mb-2">
+          <div class="row g-2">
+            <div class="col-12 col-sm-6">{{ item.service|with_class:"form-select" }}{% for e in item.service.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+            <div class="col-12 col-sm-6">{{ item.description|with_class:"form-control" }}</div>
+            <div class="col-4"><label class="form-label small mb-0">Quantity</label>{{ item.quantity|with_class:"form-control" }}{% for e in item.quantity.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+            <div class="col-4"><label class="form-label small mb-0">Price each (₦)</label>{{ item.unit_price|with_class:"form-control" }}{% for e in item.unit_price.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+            <div class="col-4"><label class="form-label small mb-0">Already collected</label>{{ item.collected|with_class:"form-control" }}{% for e in item.collected.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+          </div>
+        </div>
+      {% endfor %}
+      <p class="small text-muted">If you need a service that isn't listed, <a href="{% url 'dashboard:service_new' %}" target="_blank">add it first</a>.</p>
+      <button class="btn btn-primary" type="submit">Import</button>
+      <a class="btn btn-link" href="{% url 'importer:start' %}">Back</a>
+    </form>
+  </div>
+</div>
+{% endblock %}

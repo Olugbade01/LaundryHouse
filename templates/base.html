@@ -36,6 +36,7 @@
           {% endif %}
           {% if is_owner %}
             <li class="nav-item"><a class="nav-link" href="{% url 'dashboard:website_edit' %}">Website</a></li>
+            <li class="nav-item"><a class="nav-link" href="{% url 'importer:start' %}">Import</a></li>
           {% endif %}
           {% if user.is_authenticated %}
             <li class="nav-item"><span class="navbar-text me-3">{{ user.get_short_name }}</span></li>

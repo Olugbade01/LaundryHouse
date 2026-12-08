@@ -15,6 +15,8 @@
       {% if order.customer_whatsapp and order.customer_whatsapp != order.customer_phone %}<p class="mb-1">WhatsApp: {{ order.customer_whatsapp|phone_display }}</p>{% endif %}
       {% if order.customer_email %}<p class="mb-1">{{ order.customer_email }}</p>{% endif %}
       <p class="mb-0 small text-muted">{% if order.is_guest %}Guest order{% else %}Linked to account {{ order.customer.email }}{% endif %}</p>
+      {% if order.import_record %}<p class="mb-0 small text-warning-emphasis">Imported from old record {{ order.import_record.old_reference }}
+        ({{ order.import_record.get_source_display|lower }}){% if order.import_record.document and is_owner %} · <a href="{% url 'importer:document_file' order.import_record.document_id %}" target="_blank">open PDF</a>{% endif %}</p>{% endif %}
       {% if order.notes %}<p class="mt-2 mb-0 small">{{ order.notes|linebreaksbr }}</p>{% endif %}
       <p class="mt-2 mb-0 small text-muted">Created {{ order.created_at|date:"j M Y, H:i" }}{% if order.created_by %} by {{ order.created_by.full_name }}{% endif %}{% if order.branch %} · {{ order.branch }}{% endif %}</p>
     </div></div>

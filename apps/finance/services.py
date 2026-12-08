@@ -38,7 +38,7 @@ def _positive_amount(amount):
 
 
 def _check_method(method):
-    if method not in Transaction.Method.values:
+    if method not in Transaction.LIVE_METHODS:
         raise ValidationError("Choose how the money was paid.")
 
 
@@ -81,6 +81,27 @@ def record_payment(user, order, *, amount, method, reference="", request=None):
                     "receipt": receipt.receipt_number}, request=request)
     notify(Notification.Kind.PAYMENT, order, receipt)
     return receipt
+
+
+@transaction.atomic
+def record_imported_payment(user, order, *, amount, paid_at, old_reference="", request=None):
+    """
+    Owner only, while importing an old record: money paid before this system.
+    No receipt is issued (the customer had one from the old system). Can't exceed the total.
+    """
+    if not user.has_perm("accounts.import_records"):
+        raise PermissionDenied("Only the owner can import old records.")
+    order = _lock(order)
+    if order.channel != Order.Channel.IMPORTED:
+        raise ValidationError("Old payments can only be added to imported orders.")
+    amount = _positive_amount(amount)
+    if amount > order.get_total() - net_paid(order):
+        raise ValidationError("The amount paid before can't be more than the order total.")
+    txn = Transaction.objects.create(order=order, kind=K.PAYMENT, amount=amount, method=Transaction.Method.IMPORTED,
+                                     reference=old_reference[:100], recorded_by=user, recorded_at=paid_at)
+    record("payment.import", actor=user, obj=order,
+           details={"transaction": txn.pk, "amount": str(amount), "old_reference": old_reference}, request=request)
+    return txn
 
 
 @transaction.atomic

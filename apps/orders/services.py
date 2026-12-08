@@ -350,3 +350,64 @@ def close_order(user, order, note="", request=None):
     record("order.close", actor=user, obj=order, details={"from": from_status, "note": (note or "").strip()},
            request=request)
     return order
+
+
+# ---------- Importing an old record (owner only, see apps/importer) ----------
+
+@transaction.atomic
+def create_imported_order(user, *, customer_name, customer_phone, customer_whatsapp="", customer_email="",
+                          created_at, status, items, notes="", old_reference="", request=None):
+    """
+    An order typed in from an old invoice or the paper book. Differences from create_order:
+    - prices are the ones on the old record (the owner types them), not today's catalog prices
+    - items already handed over before this system are recorded as one hand-over
+    - no "order received" message is sent to the customer
+    It still gets a normal ALH- number and follows every rule from here on.
+    `items`: dicts with service_id, quantity, unit_price, description, collected.
+    """
+    if not user.has_perm("accounts.import_records"):
+        raise PermissionDenied("Only the owner can import old records.")
+    if status not in (S.RECEIVED, S.PROCESSING, S.READY):
+        raise ValidationError("Choose Received, Processing or Ready for collection.")
+    if not (customer_name or "").strip():
+        raise ValidationError("Enter the customer's name.")
+    try:
+        phone = normalize_phone(customer_phone)
+        whatsapp = normalize_phone(customer_whatsapp) if (customer_whatsapp or "").strip() else phone
+    except ValueError as exc:
+        raise ValidationError(str(exc)) from exc
+    if not items:
+        raise ValidationError("Add at least one item.")
+
+    order = Order.objects.create(
+        order_number=format_order_number(next_number(ORDER)),
+        customer_name=customer_name.strip(), customer_phone=phone, customer_whatsapp=whatsapp,
+        customer_email=(customer_email or "").strip().lower(), status=status,
+        channel=Order.Channel.IMPORTED, created_by=user, created_at=created_at, notes=(notes or "").strip(),
+    )
+    handed_over = []
+    for row in items:
+        service = Service.objects.filter(pk=row["service_id"]).first()
+        if service is None:
+            raise ValidationError("Choose a service for every item.")
+        quantity, collected = int(row["quantity"]), int(row.get("collected") or 0)
+        if quantity < 1 or not 0 <= collected <= quantity:
+            raise ValidationError(f"{service.name}: check the quantity and how many were already collected.")
+        if row["unit_price"] < 0:
+            raise ValidationError(f"{service.name}: the price can't be negative.")
+        item = OrderItem.objects.create(order=order, service=service, quantity=quantity,
+                                        unit_price=row["unit_price"], description=row.get("description", ""))
+        if collected:
+            handed_over.append((item, collected))
+    if handed_over:
+        collection = Collection.objects.create(order=order, handed_over_by=user, collected_at=created_at,
+                                               collected_by_name="Before this system",
+                                               note=f"From old record {old_reference}".strip())
+        for item, qty in handed_over:
+            CollectionLine.objects.create(collection=collection, order_item=item, quantity=qty)
+    OrderStatusHistory.objects.create(order=order, from_status="", to_status=status, changed_by=user,
+                                      note=f"Imported from old record {old_reference}".strip())
+    record("order.import", actor=user, obj=order,
+           details={"order_number": order.order_number, "old_reference": old_reference,
+                    "handed_over_before": {str(i.pk): q for i, q in handed_over}}, request=request)
+    return order

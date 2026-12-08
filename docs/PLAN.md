@@ -47,6 +47,9 @@ a public website, a customer portal, and a staff/owner dashboard.
   (snapshots printed on the document), issued_at, issued_by.
 - **Notification**: user (empty for guests), order, kind, message, created_at, read_at, email_to, emailed_at, email_error, whatsapp_sent_at, whatsapp_sent_by.
 - **SiteProfile** (one row): tagline, about, address, opening_hours, phone, whatsapp, email, map_url, show_prices. Owner-edited, audit-logged.
+- **ImportDocument**: an uploaded old invoice PDF (private file, sha256, extracted text, uploaded_by/at).
+- **ImportRecord**: order (one-to-one), old_reference (unique, case-insensitive check), source (pdf/paper),
+  document, original_date, imported_by/at.
 - **AuditLog** (append-only): actor, action, object_type, object_id, details (JSON), ip_address, created_at.
 
 ## Business rules
@@ -111,7 +114,11 @@ a public website, a customer portal, and a staff/owner dashboard.
 8. Public website
 9. Historical import: an owner-only option to import records from PDF invoices, if the owner has them;
    otherwise records start fresh. Sources: a paper book and printed/digital invoices (owner, 2026-12-08).
-   Needs a sample invoice PDF before building.
+   Built without a sample: the PDF's text is shown next to the form and a few fields are guessed (reference,
+   phone, email, date, total, paid). The owner checks everything. Imported orders get a new ALH- number, keep the
+   old prices and date, record "paid before" as a payment with method "Paid before (old record)" and no receipt,
+   record items already collected as one hand-over, and send no message. All normal rules apply afterwards.
+   Uploaded PDFs live in media/ (private, owner-only download) and must be included in backups.
 10. Hardening, hosting, email provider, nightly backups with off-site copy and a tested restore
 11. Later: online payment and open decisions
 

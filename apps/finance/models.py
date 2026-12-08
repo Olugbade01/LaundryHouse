@@ -25,6 +25,8 @@ class Transaction(AppendOnlyModel):
         CASH = "cash", "Cash"
         BANK_TRANSFER = "bank_transfer", "Bank transfer"
         POS = "pos", "POS"
+        # Only for money paid before this system, typed in from an old record by the owner.
+        IMPORTED = "imported", "Paid before (old record)"
         # Online payment comes later.
 
     order = models.ForeignKey("orders.Order", on_delete=models.PROTECT, related_name="transactions")
@@ -55,6 +57,9 @@ class Transaction(AppendOnlyModel):
 
     def __str__(self):
         return f"{self.get_kind_display()} {self.amount} on {self.order}"
+
+    # Methods staff can choose for money taken today ("imported" is only for old records).
+    LIVE_METHODS = [Method.CASH, Method.BANK_TRANSFER, Method.POS]
 
     @property
     def is_reversed(self):

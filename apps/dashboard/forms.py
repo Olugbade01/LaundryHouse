@@ -158,7 +158,7 @@ class LinkDecisionForm(forms.Form):
 
 # ---------- Money ----------
 
-METHOD_CHOICES = [("", "How was it paid?")] + list(Transaction.Method.choices)
+METHOD_CHOICES = [("", "How was it paid?")] + [(m.value, m.label) for m in Transaction.LIVE_METHODS]
 
 
 class PaymentForm(forms.Form):

@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     "apps.portal",
     "apps.notifications",
     "apps.website",
+    "apps.importer",
 ]
 
 # Custom user: email login. Must stay set before any migration exists.
@@ -167,6 +168,10 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# Uploaded files (old invoice PDFs). Private: there is deliberately no public MEDIA_URL route;
+# files are only served by owner-only views. Include this folder in backups (Phase 10).
+MEDIA_ROOT = BASE_DIR / "media"
 
 
 # Email: printed to the terminal during development.

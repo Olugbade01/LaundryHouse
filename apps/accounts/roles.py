@@ -21,6 +21,7 @@ OWNER_ONLY = [
     "edit_paid_order_items",
     "approve_collection_with_balance",
     "close_order",
+    "import_records",
 ]
 
 ROLE_PERMISSIONS = {

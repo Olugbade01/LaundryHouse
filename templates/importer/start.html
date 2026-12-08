@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Import old records | {{ block.super }}{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Import old records</h1>
+<p class="text-muted">Bring in orders from before this system. Each old record becomes a normal order with a new
+  ALH- number, and the old invoice number or book page is kept with it. If you have no old records, skip this:
+  records simply start fresh.</p>
+
+<div class="row g-3 mb-4">
+  <div class="col-12 col-md-6">
+    <div class="card h-100"><div class="card-body">
+      <h2 class="h5">From an invoice PDF</h2>
+      <p class="small text-muted">Upload one invoice. The system reads the text and fills in what it can; you check
+        and complete the rest. Scanned photos of paper have no text and must be typed in.</p>
+      <form method="post" enctype="multipart/form-data">{% csrf_token %}
+        {% include "includes/form_fields.html" %}
+        <button class="btn btn-primary" type="submit">Upload and read</button>
+      </form>
+    </div></div>
+  </div>
+  <div class="col-12 col-md-6">
+    <div class="card h-100"><div class="card-body">
+      <h2 class="h5">From the paper book</h2>
+      <p class="small text-muted">Type in one record from the book. Use the book and page as the reference.</p>
+      <a class="btn btn-outline-primary" href="{% url 'importer:from_paper' %}">Type in a paper record</a>
+    </div></div>
+  </div>
+</div>
+
+<h2 class="h5">Imported so far</h2>
+<div class="table-responsive">
+  <table class="table table-sm">
+    <thead><tr><th>Old reference</th><th>New order</th><th>Date on record</th><th>Source</th><th>Imported</th></tr></thead>
+    <tbody>
+      {% for r in recent %}
+        <tr>
+          <td>{{ r.old_reference }}</td>
+          <td><a href="{% url 'dashboard:order_detail' r.order.order_number %}">{{ r.order.order_number }}</a></td>
+          <td>{{ r.original_date|date:"j M Y" }}</td>
+          <td>{{ r.get_source_display }}</td>
+          <td class="small">{{ r.imported_at|date:"j M Y" }} by {{ r.imported_by.get_short_name }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="text-muted">Nothing imported yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

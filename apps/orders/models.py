@@ -64,6 +64,7 @@ class Order(models.Model):
     class Channel(models.TextChoices):
         WALK_IN = "walk_in", "Walk-in"
         ONLINE = "online", "Online"
+        IMPORTED = "imported", "Imported from an old record"
 
     order_number = models.CharField(max_length=20, unique=True, editable=False)
     # Empty for guest orders. Name and phone below are ALWAYS stored, guest or not.
