@@ -418,3 +418,20 @@ def link_decide(request, request_id):
         else:
             return redirect("dashboard:link_queue")
     return render(request, "dashboard/link_decide.html", {"link": link, "order": order, "form": form})
+
+
+# ---------- Website details ----------
+
+@owner_required
+def website_edit(request):
+    """The owner fills in what the public website shows. Blank fields are hidden there."""
+    from apps.website.forms import SiteProfileForm
+    from apps.website.models import SiteProfile
+    from apps.website.services import update_profile
+
+    form = SiteProfileForm(request.POST or None, instance=SiteProfile.load())
+    if request.method == "POST" and form.is_valid():
+        update_profile(request.user, request=request, **form.cleaned_data)
+        messages.success(request, "Website details saved.")
+        return redirect("dashboard:website_edit")
+    return render(request, "dashboard/website_edit.html", {"form": form})

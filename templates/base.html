@@ -1,8 +1,9 @@
-{% load static %}<!doctype html>
+{% load static core_tags %}<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="{% block meta_description %}{{ BUSINESS_NAME }}{% endblock %}">
   <title>{% block title %}{{ BUSINESS_NAME }}{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
   <link rel="stylesheet" href="{% static 'css/site.css' %}">
@@ -30,6 +31,11 @@
           {% endif %}
           {% if not is_shop_staff %}
             <li class="nav-item"><a class="nav-link" href="{% url 'portal:track' %}">Track an order</a></li>
+            {% if site.show_prices %}<li class="nav-item"><a class="nav-link" href="{% url 'prices' %}">Prices</a></li>{% endif %}
+            <li class="nav-item"><a class="nav-link" href="{% url 'contact' %}">Contact</a></li>
+          {% endif %}
+          {% if is_owner %}
+            <li class="nav-item"><a class="nav-link" href="{% url 'dashboard:website_edit' %}">Website</a></li>
           {% endif %}
           {% if user.is_authenticated %}
             <li class="nav-item"><span class="navbar-text me-3">{{ user.get_short_name }}</span></li>
@@ -55,7 +61,8 @@
   </main>
 
   <footer class="border-top py-3 text-center text-muted small d-print-none">
-    &copy; {% now "Y" %} {{ BUSINESS_NAME }}
+    <div>&copy; {% now "Y" %} {{ BUSINESS_NAME }}</div>
+    {% if site.phone %}<div>Call us: <a href="tel:{{ site.phone }}">{{ site.phone|phone_display }}</a></div>{% endif %}
   </footer>
   <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
 </body>

@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     "apps.dashboard",
     "apps.portal",
     "apps.notifications",
+    "apps.website",
 ]
 
 # Custom user: email login. Must stay set before any migration exists.
@@ -80,6 +81,7 @@ TEMPLATES = [
                 "apps.core.context_processors.business",
                 "apps.accounts.context_processors.roles",
                 "apps.notifications.context_processors.unread",
+                "apps.website.context_processors.site",
             ],
         },
     },

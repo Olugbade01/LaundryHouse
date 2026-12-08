@@ -26,6 +26,7 @@ urlpatterns = [
     path("orders/<str:number>/transactions/<int:txn_id>/reverse/", views.transaction_reverse,
          name="transaction_reverse"),
     path("receipts/<str:receipt_number>/", views.receipt, name="receipt"),
+    path("website/", views.website_edit, name="website_edit"),
     path("services/", views.service_list, name="service_list"),
     path("services/new/", views.service_new, name="service_new"),
     path("services/<int:service_id>/", views.service_edit, name="service_edit"),

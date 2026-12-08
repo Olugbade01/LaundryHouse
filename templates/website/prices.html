@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% load core_tags %}
+{% block title %}Services and prices | {{ block.super }}{% endblock %}
+{% block meta_description %}Services and prices at {{ BUSINESS_NAME }}{% endblock %}
+{% block content %}
+<div class="mx-auto" style="max-width: 40rem">
+  <h1 class="h3 mb-3">Services and prices</h1>
+  <p class="text-muted small">Prices are per item.</p>
+  {% for category, services in groups %}
+    <h2 class="h5 mt-4">{{ category }}</h2>
+    <ul class="list-group">
+      {% for s in services %}
+        <li class="list-group-item d-flex justify-content-between"><span>{{ s.name }}</span><span>{{ s.current_price|naira }}</span></li>
+      {% endfor %}
+    </ul>
+  {% empty %}
+    <p class="text-muted">Our price list is coming soon. Please ask at the shop.</p>
+  {% endfor %}
+</div>
+{% endblock %}

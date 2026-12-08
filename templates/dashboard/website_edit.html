@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Website details | {{ block.super }}{% endblock %}
+{% block content %}
+<div class="form-narrow">
+  <h1 class="h4 mb-2">Website details</h1>
+  <p class="small text-muted">What the public website shows. Anything left blank is not shown.
+    Prices come from the <a href="{% url 'dashboard:service_list' %}">services list</a>.
+    <a href="{% url 'home' %}" target="_blank">View the website</a>.</p>
+  <form method="post">{% csrf_token %}
+    {% include "includes/form_fields.html" %}
+    <button class="btn btn-primary" type="submit">Save</button>
+  </form>
+  {% if form.instance.updated_by %}<p class="small text-muted mt-3">Last changed {{ form.instance.updated_at|date:"j M Y, H:i" }} by {{ form.instance.updated_by.full_name }}.</p>{% endif %}
+</div>
+{% endblock %}

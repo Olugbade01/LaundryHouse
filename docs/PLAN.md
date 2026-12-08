@@ -46,6 +46,7 @@ a public website, a customer portal, and a staff/owner dashboard.
 - **Receipt**: receipt_number, transaction (one-to-one), kind (payment/refund), order_total_at_issue, balance_after
   (snapshots printed on the document), issued_at, issued_by.
 - **Notification**: user (empty for guests), order, kind, message, created_at, read_at, email_to, emailed_at, email_error.
+- **SiteProfile** (one row): tagline, about, address, opening_hours, phone, whatsapp, email, map_url, show_prices. Owner-edited, audit-logged.
 - **AuditLog** (append-only): actor, action, object_type, object_id, details (JSON), ip_address, created_at.
 
 ## Business rules

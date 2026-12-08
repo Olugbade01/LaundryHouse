@@ -1,0 +1,26 @@
+{% load core_tags %}{# Address, hours and contact from the owner's website details. Blank fields are skipped. #}
+<div class="row g-3">
+  {% if site.address %}
+  <div class="col-12 col-md-4">
+    <h3 class="h6">Address</h3>
+    <p class="mb-1">{{ site.address|linebreaksbr }}</p>
+    {% if site.map_url %}<a href="{{ site.map_url }}" target="_blank" rel="noopener">Open in maps</a>{% endif %}
+  </div>
+  {% endif %}
+  {% if site.hours_lines %}
+  <div class="col-12 col-md-4">
+    <h3 class="h6">Opening hours</h3>
+    <ul class="list-unstyled mb-0">{% for line in site.hours_lines %}<li>{{ line }}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+  {% if site.phone or site.whatsapp or site.email %}
+  <div class="col-12 col-md-4">
+    <h3 class="h6">Contact</h3>
+    <ul class="list-unstyled mb-0">
+      {% if site.phone %}<li>Phone: <a href="tel:{{ site.phone }}">{{ site.phone|phone_display }}</a></li>{% endif %}
+      {% if site.whatsapp %}<li>WhatsApp: <a href="{{ site.whatsapp_link }}" target="_blank" rel="noopener">{{ site.whatsapp|phone_display }}</a></li>{% endif %}
+      {% if site.email %}<li>Email: <a href="mailto:{{ site.email }}">{{ site.email }}</a></li>{% endif %}
+    </ul>
+  </div>
+  {% endif %}
+</div>
