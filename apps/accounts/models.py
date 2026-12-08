@@ -1,0 +1,97 @@
+from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
+from django.core.exceptions import ValidationError
+from django.db import models
+from django.utils import timezone
+
+from apps.core.phones import normalize_phone
+
+
+def normalize_email(email):
+    """Emails are stored lower-case so 'Ade@Mail.com' and 'ade@mail.com' are one account."""
+    return (email or "").strip().lower()
+
+
+class UserManager(BaseUserManager):
+    use_in_migrations = True
+
+    def create_user(self, email, password=None, **extra_fields):
+        if not email:
+            raise ValueError("An email address is required.")
+        user = self.model(email=normalize_email(email), **extra_fields)
+        user.set_password(password)
+        user.save(using=self._db)
+        return user
+
+    def create_superuser(self, email, password=None, **extra_fields):
+        extra_fields.setdefault("is_staff", True)
+        extra_fields.setdefault("is_superuser", True)
+        # The owner creating the site account is trusted, so the email counts as verified.
+        extra_fields.setdefault("email_verified_at", timezone.now())
+        return self.create_user(email, password, **extra_fields)
+
+    def get_by_natural_key(self, username):
+        return self.get(email=normalize_email(username))
+
+
+class User(AbstractBaseUser, PermissionsMixin):
+    """
+    One user model for customers, staff and the owner.
+    Customers log in with a verified email. The phone is stored, but phone login
+    stays switched off until SMS verification exists.
+    Roles come from groups (see roles.py); is_staff only controls Django admin access.
+    """
+
+    email = models.EmailField(unique=True)
+    full_name = models.CharField(max_length=150)
+    phone = models.CharField(max_length=20, blank=True, help_text="Stored as +234...")
+    email_verified_at = models.DateTimeField(null=True, blank=True)
+    phone_verified_at = models.DateTimeField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    is_staff = models.BooleanField(
+        default=False, help_text="Can open the Django admin site. Give this to the owner only."
+    )
+    date_joined = models.DateTimeField(default=timezone.now)
+
+    objects = UserManager()
+
+    USERNAME_FIELD = "email"
+    EMAIL_FIELD = "email"
+    REQUIRED_FIELDS = ["full_name"]
+
+    class Meta:
+        # Owner-only actions. Groups get these in roles.py.
+        permissions = [
+            ("cancel_order", "Can cancel orders"),
+            ("issue_refund", "Can issue refunds"),
+            ("reverse_transaction", "Can reverse transactions"),
+            ("change_price", "Can change prices"),
+            ("edit_paid_order_items", "Can edit order items after a payment"),
+            ("approve_collection_with_balance", "Can approve collection while money is owed"),
+            ("approve_guest_link", "Can approve phone-only guest order links"),
+        ]
+
+    def __str__(self):
+        return f"{self.full_name} <{self.email}>"
+
+    def clean(self):
+        super().clean()
+        self.email = normalize_email(self.email)
+        if self.phone:
+            try:
+                self.phone = normalize_phone(self.phone)
+            except ValueError as exc:
+                raise ValidationError({"phone": str(exc)}) from exc
+
+    def save(self, *args, **kwargs):
+        self.email = normalize_email(self.email)
+        super().save(*args, **kwargs)
+
+    @property
+    def is_email_verified(self):
+        return self.email_verified_at is not None
+
+    def get_full_name(self):
+        return self.full_name
+
+    def get_short_name(self):
+        return self.full_name.split(" ")[0] if self.full_name else self.email

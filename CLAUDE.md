@@ -16,6 +16,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 source .venv/bin/activate                 # always use the venv
 python manage.py runserver
 python manage.py makemigrations && python manage.py migrate
+python manage.py createcachetable         # once per database (rate limits use the DB cache)
+python manage.py createsuperuser          # the owner's account (email counts as verified)
 python manage.py test                     # all tests
 python manage.py test apps.finance        # one app
 python manage.py test apps.finance.tests.test_balance.BalanceTests.test_partial_payment  # one test
@@ -33,10 +35,13 @@ First-time database setup (needs sudo): `bash scripts/setup_local_db.sh` creates
 
 ## Architecture rules (cross-cutting, easy to break)
 
-- **Custom user model**: `AUTH_USER_MODEL` must be set in Phase 1 *before the first `migrate`*. Don't run `migrate` until it exists.
-- **Apps live in `apps/`** (core, accounts, catalog, orders, finance, audit, notifications, website, portal, dashboard, importer).
+- **Apps live in `apps/`** and are referenced as `apps.<name>` (core, accounts, catalog, orders, finance, audit, notifications, website, portal, dashboard, importer).
+- **Custom user** `accounts.User`: email is the login (stored lower-case). `VerifiedEmailBackend` refuses accounts without `email_verified_at`. `is_staff` means Django admin access only (owner). Shop roles are the groups in `apps/accounts/roles.py`.
+- **Roles and permissions**: owner-only permissions are declared on `User.Meta.permissions`, and `ROLE_PERMISSIONS` in `roles.py` maps them to the Owner/Staff groups (synced after every `migrate`). Check actions with `user.has_perm("accounts.<codename>")`. Guard views with `@staff_required` / `@owner_required`.
+- **Shared helpers in `apps/core`**: `numbers.next_number()` (gap-free counters; must run inside `transaction.atomic()`), `money.money_field()` / `format_naira()` plus the `|naira` template filter (`{% load core_tags %}`), `phones.normalize_phone()` (E.164, default region NG), and `ratelimit.is_rate_limited()`.
+- **Audit**: `apps.audit.services.record(action, obj=..., request=...)`. Logins, failed logins, lockouts and password resets are recorded automatically via signals.
 - **Balances are never stored.** Order total = Σ(quantity × unit_price), net paid = Σ(Transaction.amount), balance = total − net paid. Compute them with the shared queryset helpers in `finance`. Don't add balance/total columns.
-- **Financial and history tables are append-only**: Transaction, Receipt, PriceChange, OrderStatusHistory, CollectionApproval, AuditLog. Corrections are new rows (reversal/refund entries referencing the original).
+- **Financial and history tables are append-only**: Transaction, Receipt, PriceChange, OrderStatusHistory, CollectionApproval, AuditLog. Subclass `core.append_only.AppendOnlyModel` *and* add `block_changes_sql("<table>")` in a migration (the DB trigger). Corrections are new rows (reversal/refund entries referencing the original). Users are never deleted (FKs use PROTECT); deactivate them instead.
 - **State changes go through service functions** (e.g. changing status, recording a payment, collecting items). They check permissions, lock the order row (`select_for_update`), write history/audit rows, and fire notifications. Views must not modify these models directly.
 - **Prices come from the server**: `OrderItem.unit_price` is copied from `catalog.Service`, never from form input.
 - **Owner-only actions** are enforced on the server with permissions: cancel, refund, reverse, change price, edit items after any payment, approve collection with a balance owed.
@@ -45,6 +50,9 @@ First-time database setup (needs sudo): `bash scripts/setup_local_db.sh` creates
 - Login is by verified email only. Phone is stored on every order for guest tracking and staff search, but isn't a login method until SMS exists.
 
 ## Testing priorities
+
+- Tests need PostgreSQL running (the append-only triggers are PostgreSQL-specific). Use `TestCase`, not `TransactionTestCase`, because flushing would wipe the counters seeded by migrations.
+- django-axes requires a request, so `self.client.login()` fails. Use `self.client.force_login(user)` or POST to the login URL.
 
 Automated tests are required for balance/payment logic, customer data isolation, and guest-to-account linking. Also test the permission and rule checks (overpayment, collection while money is owed, cancel with payments).
 

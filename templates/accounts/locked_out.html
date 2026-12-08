@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Account locked | {{ block.super }}{% endblock %}
+{% block content %}
+<div class="form-narrow">
+  <h1 class="h3">Too many failed attempts</h1>
+  <p>For your security, logging in is paused for 15 minutes. You can also
+     <a href="{% url 'password_reset' %}">reset your password</a>.</p>
+</div>
+{% endblock %}

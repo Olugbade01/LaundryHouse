@@ -5,6 +5,7 @@ Secrets and machine-specific values come from the .env file (never committed).
 See .env.example for the list of keys.
 """
 
+from datetime import timedelta
 from pathlib import Path
 
 import environ
@@ -35,7 +36,15 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "axes",
+    # Project apps
+    "apps.core",
+    "apps.accounts",
+    "apps.audit",
 ]
+
+# Custom user: email login. Must stay set before any migration exists.
+AUTH_USER_MODEL = "accounts.User"
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -45,6 +54,8 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    # Must be last: blocks locked-out logins.
+    "axes.middleware.AxesMiddleware",
 ]
 
 ROOT_URLCONF = "laundryhouse.urls"
@@ -59,6 +70,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "apps.core.context_processors.business",
             ],
         },
     },
@@ -96,6 +108,37 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 
+# Login
+
+AUTHENTICATION_BACKENDS = [
+    "axes.backends.AxesStandaloneBackend",  # must be first: refuses locked-out logins
+    "apps.accounts.backends.VerifiedEmailBackend",
+]
+LOGIN_URL = "login"
+LOGIN_REDIRECT_URL = "home"
+LOGOUT_REDIRECT_URL = "home"
+PASSWORD_RESET_TIMEOUT = 60 * 60  # reset links expire after 1 hour
+
+# Login rate-limiting (django-axes): 5 failures for the same email + IP
+# address lock that pair out for 15 minutes.
+AXES_FAILURE_LIMIT = 5
+AXES_COOLOFF_TIME = timedelta(minutes=15)
+AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
+AXES_USERNAME_CALLABLE = "apps.accounts.backends.axes_username"
+AXES_RESET_ON_SUCCESS = True
+AXES_LOCKOUT_TEMPLATE = "accounts/locked_out.html"
+
+
+# Cache in PostgreSQL (used by rate limits). Create once with: python manage.py createcachetable
+
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "cache_table",
+    }
+}
+
+
 # Language and time: the shop is in Nigeria.
 
 LANGUAGE_CODE = "en-gb"
@@ -113,6 +156,8 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 
 # Email: printed to the terminal during development.
 # The real email provider is chosen with hosting (Phase 10).
+
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Adewumi LaundryHouse <no-reply@localhost>")
 
 MAILERS = {
     "default": {

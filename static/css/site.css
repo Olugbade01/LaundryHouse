@@ -1,0 +1,3 @@
+/* Small additions on top of Bootstrap. Keep forms narrow and readable on phones. */
+.form-narrow { max-width: 28rem; margin: 0 auto; }
+.form-narrow .btn { width: 100%; }
