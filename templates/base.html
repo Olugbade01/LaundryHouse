@@ -17,6 +17,11 @@
       </button>
       <div class="collapse navbar-collapse" id="mainNav">
         <ul class="navbar-nav ms-auto">
+          {% if is_shop_staff %}
+            <li class="nav-item"><a class="nav-link" href="{% url 'dashboard:order_list' %}">Orders</a></li>
+            <li class="nav-item"><a class="nav-link" href="{% url 'dashboard:order_new' %}">New order</a></li>
+            <li class="nav-item"><a class="nav-link" href="{% url 'dashboard:service_list' %}">Services</a></li>
+          {% endif %}
           {% if user.is_authenticated %}
             <li class="nav-item"><span class="navbar-text me-3">{{ user.get_short_name }}</span></li>
             <li class="nav-item">

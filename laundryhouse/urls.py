@@ -9,5 +9,6 @@ admin.site.site_title = "Adewumi LaundryHouse"
 urlpatterns = [
     path("", home, name="home"),
     path("accounts/", include("apps.accounts.urls")),
+    path("staff/", include("apps.dashboard.urls")),
     path("admin/", admin.site.urls),
 ]

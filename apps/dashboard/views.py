@@ -1,0 +1,215 @@
+"""
+Staff and owner screens. Views only read data and call service functions;
+all rules and permission checks live in the services (apps/*/services.py).
+"""
+
+from django.contrib import messages
+from django.core.exceptions import ValidationError
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
+
+from apps.accounts.roles import owner_required, staff_required
+from apps.catalog import services as catalog
+from apps.catalog.models import Service
+from apps.orders import services as orders
+from apps.orders.models import Order, OrderItem
+
+from . import forms
+
+
+def _errors(exc):
+    return " ".join(exc.messages)
+
+
+def _get_order(number):
+    return get_object_or_404(Order.objects.with_total(), order_number=number)
+
+
+# ---------- Orders ----------
+
+@staff_required
+def order_list(request):
+    filter_form = forms.OrderFilterForm(request.GET or None)
+    qs = Order.objects.with_total().select_related("customer")
+    if filter_form.is_valid() and filter_form.cleaned_data["status"]:
+        qs = qs.filter(status=filter_form.cleaned_data["status"])
+    return render(request, "dashboard/order_list.html", {"orders": qs[:100], "filter_form": filter_form})
+
+
+@staff_required
+def order_new(request):
+    form = forms.NewOrderForm(request.POST or None)
+    item_forms = forms.ItemFormSet(request.POST or None, prefix="items")
+    if request.method == "POST" and form.is_valid() and item_forms.is_valid():
+        items = [
+            {"service_id": f.cleaned_data["service"].pk, "quantity": f.cleaned_data["quantity"],
+             "description": f.cleaned_data["description"]}
+            for f in item_forms if f.cleaned_data.get("service")
+        ]
+        data = form.cleaned_data
+        try:
+            order = orders.create_order(
+                request.user, customer_name=data["customer_name"], customer_phone=data["customer_phone"],
+                customer_email=data["customer_email"], account=data["account_email"],
+                branch=data.get("branch"), notes=data["notes"], items=items, request=request)
+        except ValidationError as exc:
+            form.add_error(None, _errors(exc))
+        else:
+            messages.success(request, f"Order {order.order_number} created.")
+            return redirect("dashboard:order_detail", number=order.order_number)
+    return render(request, "dashboard/order_new.html", {"form": form, "item_forms": item_forms})
+
+
+@staff_required
+def order_detail(request, number):
+    order = _get_order(number)
+    next_statuses = orders.allowed_next_statuses(order)
+    return render(request, "dashboard/order_detail.html", {
+        "order": order,
+        "items": order.items.select_related("service"),
+        "history": order.status_history.select_related("changed_by"),
+        "can_edit_items": orders.can_edit_items(request.user, order),
+        "add_item_form": forms.AddItemForm(),
+        "next_statuses": [(s, Order.Status(s).label) for s in next_statuses],
+        "can_cancel": request.user.has_perm("accounts.cancel_order") and order.status not in orders.CLOSED,
+    })
+
+
+@staff_required
+@require_POST
+def item_add(request, number):
+    order = _get_order(number)
+    form = forms.AddItemForm(request.POST)
+    if form.is_valid():
+        try:
+            orders.add_item(request.user, order, service_id=form.cleaned_data["service"].pk,
+                            quantity=form.cleaned_data["quantity"],
+                            description=form.cleaned_data["description"], request=request)
+            messages.success(request, "Item added.")
+        except ValidationError as exc:
+            messages.error(request, _errors(exc))
+    else:
+        messages.error(request, "Choose a service and a quantity.")
+    return redirect("dashboard:order_detail", number=number)
+
+
+@staff_required
+def item_edit(request, number, item_id):
+    order = _get_order(number)
+    item = get_object_or_404(OrderItem, pk=item_id, order=order)
+    form = forms.EditItemForm(request.POST or None,
+                              initial={"quantity": item.quantity, "description": item.description})
+    if request.method == "POST" and form.is_valid():
+        try:
+            orders.update_item(request.user, item, quantity=form.cleaned_data["quantity"],
+                               description=form.cleaned_data["description"], request=request)
+        except ValidationError as exc:
+            form.add_error(None, _errors(exc))
+        else:
+            messages.success(request, "Item updated.")
+            return redirect("dashboard:order_detail", number=number)
+    return render(request, "dashboard/item_edit.html", {"order": order, "item": item, "form": form})
+
+
+@staff_required
+@require_POST
+def item_remove(request, number, item_id):
+    order = _get_order(number)
+    item = get_object_or_404(OrderItem, pk=item_id, order=order)
+    try:
+        orders.remove_item(request.user, item, request=request)
+        messages.success(request, "Item removed.")
+    except ValidationError as exc:
+        messages.error(request, _errors(exc))
+    return redirect("dashboard:order_detail", number=number)
+
+
+@staff_required
+@require_POST
+def status_change(request, number):
+    order = _get_order(number)
+    form = forms.StatusForm(request.POST)
+    if form.is_valid():
+        try:
+            orders.change_status(request.user, order, form.cleaned_data["status"],
+                                 note=form.cleaned_data["note"], request=request)
+            messages.success(request, "Status updated.")
+        except ValidationError as exc:
+            messages.error(request, _errors(exc))
+    return redirect("dashboard:order_detail", number=number)
+
+
+@owner_required
+def order_cancel(request, number):
+    order = _get_order(number)
+    form = forms.CancelForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            orders.cancel_order(request.user, order, form.cleaned_data["reason"], request=request)
+        except ValidationError as exc:
+            form.add_error(None, _errors(exc))
+        else:
+            messages.success(request, f"Order {order.order_number} cancelled.")
+            return redirect("dashboard:order_detail", number=number)
+    return render(request, "dashboard/order_cancel.html", {"order": order, "form": form})
+
+
+@staff_required
+def order_ticket(request, number):
+    """Printable drop-off ticket given to the customer."""
+    order = _get_order(number)
+    return render(request, "dashboard/order_ticket.html",
+                  {"order": order, "items": order.items.select_related("service")})
+
+
+# ---------- Services and prices ----------
+
+@staff_required
+def service_list(request):
+    return render(request, "dashboard/service_list.html", {"services": Service.objects.all()})
+
+
+@owner_required
+def service_new(request):
+    form = forms.ServiceForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            catalog.create_service(request.user, name=form.cleaned_data["name"],
+                                   category=form.cleaned_data["category"], price=form.cleaned_data["price"],
+                                   request=request)
+        except ValidationError as exc:
+            form.add_error(None, _errors(exc))
+        else:
+            messages.success(request, "Service added.")
+            return redirect("dashboard:service_list")
+    return render(request, "dashboard/service_new.html", {"form": form})
+
+
+@owner_required
+def service_edit(request, service_id):
+    service = get_object_or_404(Service, pk=service_id)
+    details_form = forms.ServiceDetailsForm(
+        initial={"name": service.name, "category": service.category, "is_active": service.is_active})
+    price_form = forms.PriceChangeForm(initial={"new_price": service.current_price})
+    if request.method == "POST":
+        try:
+            if "change_price" in request.POST:
+                price_form = forms.PriceChangeForm(request.POST)
+                if price_form.is_valid():
+                    catalog.change_price(request.user, service, price_form.cleaned_data["new_price"],
+                                         price_form.cleaned_data["reason"], request=request)
+                    messages.success(request, "Price changed.")
+                    return redirect("dashboard:service_edit", service_id=service.pk)
+            else:
+                details_form = forms.ServiceDetailsForm(request.POST)
+                if details_form.is_valid():
+                    catalog.update_service_details(request.user, service, request=request,
+                                                   **details_form.cleaned_data)
+                    messages.success(request, "Service updated.")
+                    return redirect("dashboard:service_edit", service_id=service.pk)
+        except ValidationError as exc:
+            messages.error(request, _errors(exc))
+    return render(request, "dashboard/service_edit.html", {
+        "service": service, "details_form": details_form, "price_form": price_form,
+        "price_history": service.price_changes.select_related("changed_by"),
+    })

@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% load core_tags %}
+{% block title %}Services | {{ block.super }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h3 mb-0">Services and prices</h1>
+  {% if is_owner %}<a class="btn btn-primary" href="{% url 'dashboard:service_new' %}">Add service</a>{% endif %}
+</div>
+<div class="list-group">
+  {% for service in services %}
+    {% if is_owner %}<a class="list-group-item list-group-item-action" href="{% url 'dashboard:service_edit' service.pk %}">{% else %}<div class="list-group-item">{% endif %}
+      <div class="d-flex justify-content-between">
+        <span>{{ service.name }}{% if not service.is_active %} <span class="badge text-bg-secondary">not available</span>{% endif %}</span>
+        <strong>{{ service.current_price|naira }}</strong>
+      </div>
+      {% if service.category %}<div class="small text-muted">{{ service.category }}</div>{% endif %}
+    {% if is_owner %}</a>{% else %}</div>{% endif %}
+  {% empty %}
+    <p class="text-muted">No services yet.{% if is_owner %} Add your price list to start taking orders.{% endif %}</p>
+  {% endfor %}
+</div>
+{% endblock %}

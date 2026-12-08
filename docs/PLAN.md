@@ -33,8 +33,7 @@ a public website, a customer portal, and a staff/owner dashboard.
   (awaiting_customer → awaiting_staff → linked / rejected), customer_confirmed_at, reviewed_by, reviewed_at.
 - **Service**: name, category, pricing_unit (per item in v1), current_price, is_active.
 - **PriceChange** (append-only): service, old_price, new_price, changed_by, changed_at, reason.
-- **Order**: order_number, customer (nullable FK User), customer_name, customer_phone,
-  customer_phone_normalized, customer_email, status, created_by, channel, branch (nullable), created_at, notes.
+- **Order**: order_number, customer (nullable FK User), customer_name, customer_phone (stored once, normalised to +234…), customer_email, status, created_by, channel, branch (nullable), created_at, notes.
 - **OrderItem**: order, service, description, quantity, unit_price (copied from catalog server-side).
 - **OrderStatusHistory** (append-only): order, from_status, to_status, changed_by, changed_at, note.
 - **Collection**: order, handed_over_by, collected_by_name, collected_at, note.
@@ -49,6 +48,9 @@ a public website, a customer portal, and a staff/owner dashboard.
 ## Business rules
 - Order statuses: Received, Processing, Ready for collection, Delivered/Collected, Cancelled.
   Every change goes through one service function that writes OrderStatusHistory.
+- Manual status moves: Received → Processing → Ready for collection, or one step back to fix a mistake.
+  Delivered/Collected is set only by collection; Cancelled only by the owner's cancel action.
+- Items can't be changed on collected or cancelled orders. An order always keeps at least one item.
 - Every order stores customer name + phone, guest or not.
 - Totals and balances are **always calculated, never stored or typed**:
   total = Σ(quantity × unit_price); net paid = Σ(transaction.amount); balance = total − net paid.

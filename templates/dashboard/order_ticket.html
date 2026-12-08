@@ -1,0 +1,31 @@
+{% extends "base.html" %}{% load core_tags %}
+{% block title %}Ticket {{ order.order_number }} | {{ block.super }}{% endblock %}
+{% block content %}
+<div class="ticket mx-auto" style="max-width: 24rem">
+  <div class="text-center mb-3">
+    <h1 class="h4 mb-0">{{ BUSINESS_NAME }}</h1>
+    <div class="small">Drop-off ticket</div>
+  </div>
+  <div class="text-center mb-3">
+    <div class="small text-muted">Order number</div>
+    <div class="fs-3 fw-bold">{{ order.order_number }}</div>
+  </div>
+  <p class="mb-1">{{ order.customer_name }}<br>{{ order.customer_phone|phone_display }}</p>
+  <p class="small text-muted">Received {{ order.created_at|date:"j M Y, H:i" }}</p>
+  <table class="table table-sm">
+    <thead><tr><th>Item</th><th class="text-end">Qty</th><th class="text-end">Total</th></tr></thead>
+    <tbody>
+      {% for item in items %}
+        <tr><td>{{ item.service.name }}{% if item.description %}<div class="small text-muted">{{ item.description }}</div>{% endif %}</td>
+            <td class="text-end">{{ item.quantity }}</td><td class="text-end">{{ item.line_total|naira }}</td></tr>
+      {% endfor %}
+    </tbody>
+    <tfoot><tr><th colspan="2">Total</th><th class="text-end">{{ order.total|naira }}</th></tr></tfoot>
+  </table>
+  <p class="small text-center">Keep this ticket. Use your order number and phone number to track your order.</p>
+</div>
+<div class="text-center d-print-none mt-3">
+  <button class="btn btn-primary" onclick="window.print()">Print</button>
+  <a class="btn btn-outline-secondary" href="{% url 'dashboard:order_detail' order.order_number %}">Back to order</a>
+</div>
+{% endblock %}

@@ -1,10 +1,19 @@
 {% load core_tags %}
 {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors|join:" " }}</div>{% endif %}
 {% for field in form %}
-  <div class="mb-3">
-    <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
-    {% if field.errors %}{{ field|with_class:"form-control is-invalid" }}{% else %}{{ field|with_class:"form-control" }}{% endif %}
-    {% for error in field.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
-    {% if field.help_text %}<div class="form-text">{{ field.help_text|safe }}</div>{% endif %}
-  </div>
+  {% if field.widget_type == "checkbox" %}
+    <div class="form-check mb-3">
+      {{ field|with_class:"form-check-input" }}
+      <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    </div>
+  {% else %}
+    <div class="mb-3">
+      <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {% if field.widget_type == "select" %}{% if field.errors %}{{ field|with_class:"form-select is-invalid" }}{% else %}{{ field|with_class:"form-select" }}{% endif %}
+      {% elif field.errors %}{{ field|with_class:"form-control is-invalid" }}{% else %}{{ field|with_class:"form-control" }}{% endif %}
+      {% for error in field.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+      {% if field.help_text %}<div class="form-text">{{ field.help_text|safe }}</div>{% endif %}
+    </div>
+  {% endif %}
 {% endfor %}

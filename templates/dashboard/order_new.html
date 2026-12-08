@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% load core_tags %}
+{% block title %}New order | {{ block.super }}{% endblock %}
+{% block content %}
+<div class="form-narrow" style="max-width: 40rem">
+  <h1 class="h3 mb-3">New walk-in order</h1>
+  <form method="post">{% csrf_token %}
+    <h2 class="h5">Customer</h2>
+    {% include "includes/form_fields.html" %}
+    <h2 class="h5 mt-4">Items</h2>
+    <p class="small text-muted">Prices come from the price list. Leave unused rows empty. You can add more items after saving.</p>
+    {{ item_forms.management_form }}
+    {% if item_forms.non_form_errors %}<div class="alert alert-danger">{{ item_forms.non_form_errors|join:" " }}</div>{% endif %}
+    {% for item in item_forms %}
+      <div class="border rounded p-2 mb-2">
+        <div class="row g-2">
+          <div class="col-12 col-sm-6">{{ item.service|with_class:"form-select" }}{% for e in item.service.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+          <div class="col-4 col-sm-2">{{ item.quantity|with_class:"form-control" }}{% for e in item.quantity.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+          <div class="col-8 col-sm-4">{{ item.description|with_class:"form-control" }}</div>
+        </div>
+      </div>
+    {% endfor %}
+    <button class="btn btn-primary mt-2" type="submit">Create order</button>
+  </form>
+</div>
+{% endblock %}

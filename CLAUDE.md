@@ -40,7 +40,10 @@ First-time database setup (needs sudo): `bash scripts/setup_local_db.sh` creates
 - **Roles and permissions**: owner-only permissions are declared on `User.Meta.permissions`, and `ROLE_PERMISSIONS` in `roles.py` maps them to the Owner/Staff groups (synced after every `migrate`). Check actions with `user.has_perm("accounts.<codename>")`. Guard views with `@staff_required` / `@owner_required`.
 - **Shared helpers in `apps/core`**: `numbers.next_number()` (gap-free counters; must run inside `transaction.atomic()`), `money.money_field()` / `format_naira()` plus the `|naira` template filter (`{% load core_tags %}`), `phones.normalize_phone()` (E.164, default region NG), and `ratelimit.is_rate_limited()`.
 - **Audit**: `apps.audit.services.record(action, obj=..., request=...)`. Logins, failed logins, lockouts and password resets are recorded automatically via signals.
-- **Balances are never stored.** Order total = Σ(quantity × unit_price), net paid = Σ(Transaction.amount), balance = total − net paid. Compute them with the shared queryset helpers in `finance`. Don't add balance/total columns.
+- **Balances are never stored.** Order total = Σ(quantity × unit_price) via `Order.objects.with_total()` (a subquery, so it can be combined with other sums without double counting) or `order.get_total()`. Net paid = Σ(Transaction.amount), balance = total − net paid (finance, Phase 3). Don't add balance/total columns.
+- **Orders** (`apps/orders/services.py`): `create_order`, `add_item`/`update_item`/`remove_item`, `change_status`, `cancel_order`. Manual status moves are in `MANUAL_TRANSITIONS` (forward, or one step back). "Delivered/Collected" is only set by collection (Phase 4), and "Cancelled" only by `cancel_order`. `order_has_payment()` and `net_paid()` are placeholders until Phase 3 wires in finance. Phones are stored once, normalised (`+234…`); show them with `|phone_display`.
+- **Prices** (`apps/catalog/services.py`): `create_service`, `change_price` (owner only, reason required, writes PriceChange + audit). The Django admin is read-only for services and orders, so changes always go through the services.
+- **Staff screens** live in `apps/dashboard` under `/staff/`. Views only parse forms and call services. They catch `ValidationError` and show it, and let `PermissionDenied` become a 403.
 - **Financial and history tables are append-only**: Transaction, Receipt, PriceChange, OrderStatusHistory, CollectionApproval, AuditLog. Subclass `core.append_only.AppendOnlyModel` *and* add `block_changes_sql("<table>")` in a migration (the DB trigger). Corrections are new rows (reversal/refund entries referencing the original). Users are never deleted (FKs use PROTECT); deactivate them instead.
 - **State changes go through service functions** (e.g. changing status, recording a payment, collecting items). They check permissions, lock the order row (`select_for_update`), write history/audit rows, and fire notifications. Views must not modify these models directly.
 - **Prices come from the server**: `OrderItem.unit_price` is copied from `catalog.Service`, never from form input.
@@ -52,6 +55,7 @@ First-time database setup (needs sudo): `bash scripts/setup_local_db.sh` creates
 ## Testing priorities
 
 - Tests need PostgreSQL running (the append-only triggers are PostgreSQL-specific). Use `TestCase`, not `TransactionTestCase`, because flushing would wipe the counters seeded by migrations.
+- Shared test helpers live in `apps/core/testing/factories.py` (`make_owner`, `make_staff`, `make_user`, `make_service`, `make_order`). Tests use a fast password hasher automatically.
 - django-axes requires a request, so `self.client.login()` fails. Use `self.client.force_login(user)` or POST to the login URL.
 
 Automated tests are required for balance/payment logic, customer data isolation, and guest-to-account linking. Also test the permission and rule checks (overpayment, collection while money is owed, cancel with payments).

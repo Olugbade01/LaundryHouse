@@ -5,6 +5,7 @@ Secrets and machine-specific values come from the .env file (never committed).
 See .env.example for the list of keys.
 """
 
+import sys
 from datetime import timedelta
 from pathlib import Path
 
@@ -41,6 +42,9 @@ INSTALLED_APPS = [
     "apps.core",
     "apps.accounts",
     "apps.audit",
+    "apps.catalog",
+    "apps.orders",
+    "apps.dashboard",
 ]
 
 # Custom user: email login. Must stay set before any migration exists.
@@ -71,6 +75,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "apps.core.context_processors.business",
+                "apps.accounts.context_processors.roles",
             ],
         },
     },
@@ -106,6 +111,10 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
+
+# Tests only: a fast password hasher (the real one is slow on purpose).
+if "test" in sys.argv[1:2]:
+    PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
 
 # Login

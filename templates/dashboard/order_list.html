@@ -1,0 +1,33 @@
+{% extends "base.html" %}{% load core_tags %}
+{% block title %}Orders | {{ block.super }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h3 mb-0">Orders</h1>
+  <a class="btn btn-primary" href="{% url 'dashboard:order_new' %}">New order</a>
+</div>
+<form method="get" class="d-flex gap-2 mb-3">
+  <select name="status" class="form-select" style="max-width: 16rem">
+    {% for value, label in filter_form.fields.status.choices %}
+      <option value="{{ value }}" {% if filter_form.status.value == value %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <button class="btn btn-outline-secondary" type="submit">Filter</button>
+</form>
+<div class="list-group">
+  {% for order in orders %}
+    <a class="list-group-item list-group-item-action" href="{% url 'dashboard:order_detail' order.order_number %}">
+      <div class="d-flex justify-content-between">
+        <strong>{{ order.order_number }}</strong>
+        <span class="badge text-bg-secondary">{{ order.get_status_display }}</span>
+      </div>
+      <div class="d-flex justify-content-between small text-muted">
+        <span>{{ order.customer_name }} · {{ order.customer_phone|phone_display }}{% if order.is_guest %} · guest{% endif %}</span>
+        <span>{{ order.total|naira }}</span>
+      </div>
+      <div class="small text-muted">{{ order.created_at|date:"j M Y, H:i" }}</div>
+    </a>
+  {% empty %}
+    <p class="text-muted">No orders yet.</p>
+  {% endfor %}
+</div>
+{% endblock %}

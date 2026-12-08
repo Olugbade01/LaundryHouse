@@ -1,0 +1,115 @@
+from django import forms
+from django.contrib.auth import get_user_model
+
+from apps.accounts.models import normalize_email
+from apps.catalog.models import Service
+from apps.core.models import Branch
+from apps.core.money import format_naira
+from apps.core.phones import normalize_phone
+from apps.orders.models import Order
+
+
+class ServiceChoiceField(forms.ModelChoiceField):
+    def label_from_instance(self, service):
+        return f"{service.name} ({format_naira(service.current_price)})"
+
+
+def active_services():
+    return Service.objects.filter(is_active=True)
+
+
+class NewOrderForm(forms.Form):
+    customer_name = forms.CharField(max_length=150)
+    customer_phone = forms.CharField(max_length=30, label="Phone number")
+    customer_email = forms.EmailField(required=False, label="Email (optional)")
+    account_email = forms.EmailField(
+        required=False, label="Link to customer account (optional)",
+        help_text="Email of the customer's account. Leave empty for a guest order.")
+    branch = forms.ModelChoiceField(queryset=Branch.objects.filter(is_active=True), required=False)
+    notes = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 2}))
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.fields["branch"].queryset.exists():
+            del self.fields["branch"]  # one shop, no branches set up: don't show the field
+
+    def clean_customer_phone(self):
+        try:
+            return normalize_phone(self.cleaned_data["customer_phone"])
+        except ValueError as exc:
+            raise forms.ValidationError(str(exc)) from exc
+
+    def clean_account_email(self):
+        email = normalize_email(self.cleaned_data.get("account_email"))
+        if not email:
+            return None
+        account = get_user_model().objects.filter(email=email, is_active=True).first()
+        if account is None:
+            raise forms.ValidationError("No active account has this email.")
+        return account
+
+
+class ItemForm(forms.Form):
+    """One order line. There is deliberately no price field: the server uses the catalog price."""
+
+    service = ServiceChoiceField(queryset=active_services(), required=False)
+    quantity = forms.IntegerField(min_value=1, required=False)
+    description = forms.CharField(max_length=200, required=False, label="Notes",
+                                  widget=forms.TextInput(attrs={"placeholder": "e.g. colour, stains"}))
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["service"].queryset = active_services()
+
+    def clean(self):
+        data = super().clean()
+        if data.get("service") and not data.get("quantity"):
+            self.add_error("quantity", "Enter how many.")
+        if data.get("quantity") and not data.get("service"):
+            self.add_error("service", "Choose a service.")
+        return data
+
+
+ItemFormSet = forms.formset_factory(ItemForm, extra=4)
+
+
+class AddItemForm(ItemForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["service"].required = True
+        self.fields["quantity"].required = True
+
+
+class EditItemForm(forms.Form):
+    quantity = forms.IntegerField(min_value=1)
+    description = forms.CharField(max_length=200, required=False, label="Notes")
+
+
+class StatusForm(forms.Form):
+    status = forms.ChoiceField(choices=Order.Status.choices)
+    note = forms.CharField(max_length=300, required=False)
+
+
+class CancelForm(forms.Form):
+    reason = forms.CharField(max_length=300, widget=forms.Textarea(attrs={"rows": 2}))
+
+
+class ServiceForm(forms.Form):
+    name = forms.CharField(max_length=100)
+    category = forms.CharField(max_length=50, required=False)
+    price = forms.DecimalField(max_digits=12, decimal_places=2, min_value=0, label="Price (₦)")
+
+
+class ServiceDetailsForm(forms.Form):
+    name = forms.CharField(max_length=100)
+    category = forms.CharField(max_length=50, required=False)
+    is_active = forms.BooleanField(required=False, label="Available for new orders")
+
+
+class PriceChangeForm(forms.Form):
+    new_price = forms.DecimalField(max_digits=12, decimal_places=2, min_value=0, label="New price (₦)")
+    reason = forms.CharField(max_length=200)
+
+
+class OrderFilterForm(forms.Form):
+    status = forms.ChoiceField(choices=[("", "All statuses")] + list(Order.Status.choices), required=False)
