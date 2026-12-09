@@ -1,0 +1,40 @@
+# Render "Blueprint": describes the hosted app. Secrets are NOT stored here (sync: false means
+# "type the value in Render's dashboard"). See docs/DEPLOY.md.
+services:
+  - type: web
+    name: adewumi-laundryhouse
+    runtime: python
+    plan: free
+    region: frankfurt          # closest Render region to Nigeria; create the Neon database in Frankfurt too
+    branch: main
+    autoDeploy: true           # deploys when you push to main
+    buildCommand: ./scripts/render_build.sh
+    startCommand: gunicorn laundryhouse.wsgi --workers 2 --timeout 60 --access-logfile -
+    healthCheckPath: /healthz
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true    # Render creates a long random value
+      - key: DEBUG
+        value: "False"
+      - key: ALLOWED_HOSTS
+        value: ""              # the onrender.com address is added automatically
+      - key: BEHIND_HTTPS_PROXY
+        value: "True"
+      - key: CLIENT_IP_HEADER
+        value: ""              # set after checking /staff/diagnostics/ (docs/DEPLOY.md step 7)
+      - key: DB_CONN_MAX_AGE
+        value: "60"
+      - key: DATABASE_URL
+        sync: false            # Neon connection string (pooled), ending in ?sslmode=require
+      - key: ADMIN_URL
+        sync: false            # e.g. a-private-word-admin/ (must end with /)
+      - key: EMAIL_HOST
+        value: smtp-relay.brevo.com
+      - key: EMAIL_PORT
+        value: "587"
+      - key: EMAIL_HOST_USER
+        sync: false            # Brevo SMTP login
+      - key: EMAIL_HOST_PASSWORD
+        sync: false            # Brevo SMTP key
+      - key: DEFAULT_FROM_EMAIL
+        sync: false            # e.g. Adewumi LaundryHouse <your-verified-sender@example.com>

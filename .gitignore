@@ -17,6 +17,7 @@ media/
 backups/*
 !backups/*.sh
 *.sql
+!scripts/backup_counts.sql
 *.dump
 
 # Tools / editors

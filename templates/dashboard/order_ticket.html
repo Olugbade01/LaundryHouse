@@ -29,7 +29,7 @@
   <p class="small text-center">Keep this ticket. Use your order number and phone number to track your order.</p>
 </div>
 <div class="text-center d-print-none mt-3">
-  <button class="btn btn-primary" onclick="window.print()">Print</button>
+  <button class="btn btn-primary" type="button" data-print>Print</button>
   <a class="btn btn-outline-secondary" href="{% url 'dashboard:order_detail' order.order_number %}">Back to order</a>
 </div>
 {% endblock %}

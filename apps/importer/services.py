@@ -8,7 +8,6 @@ from datetime import datetime, time
 from decimal import Decimal
 
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.core.files.base import ContentFile
 from django.db import transaction
 from django.utils import timezone
 
@@ -36,10 +35,8 @@ def upload_document(user, uploaded_file, request=None):
         text = pdf.read_text(data)
     except pdf.PdfError as exc:
         raise ValidationError(str(exc)) from exc
-    doc = ImportDocument(original_name=uploaded_file.name[:255], sha256=pdf.sha256(data), text=text,
-                         uploaded_by=user)
-    doc.file.save("invoice.pdf", ContentFile(data), save=False)  # stored under a generated name
-    doc.save()
+    doc = ImportDocument.objects.create(original_name=uploaded_file.name[:255], sha256=pdf.sha256(data),
+                                        text=text, content=data, uploaded_by=user)
     record("import.upload", actor=user, obj=doc, details={"name": doc.original_name, "sha256": doc.sha256},
            request=request)
     return doc

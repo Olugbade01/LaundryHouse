@@ -1,15 +1,13 @@
 """Importing old records: owner only, old prices kept, no duplicates, every rule still applies afterwards."""
 
 import logging
-import shutil
-import tempfile
 from datetime import date
 from decimal import Decimal
 
 from django.core import mail
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from django.urls import reverse
 
 from apps.audit.models import AuditLog
@@ -156,15 +154,7 @@ class ImportServiceTests(TestCase):
             record_payment(self.staff, order, amount=Decimal("100"), method="imported")
 
 
-@override_settings(MEDIA_ROOT=tempfile.mkdtemp(prefix="lh-test-media-"))
 class ImportPagesTests(TestCase):
-    @classmethod
-    def tearDownClass(cls):
-        from django.conf import settings
-
-        shutil.rmtree(settings.MEDIA_ROOT, ignore_errors=True)
-        super().tearDownClass()
-
     def setUp(self):
         self.owner = make_owner()
         self.shirt = make_service("Shirt", "500")
@@ -213,7 +203,8 @@ class ImportPagesTests(TestCase):
     def test_only_the_owner_can_import_or_open_the_pdfs(self):
         self.upload()
         doc = ImportDocument.objects.get()
-        self.assertEqual(self.client.get(reverse("importer:document_file", args=[doc.pk])).status_code, 200)
+        response = self.client.get(reverse("importer:document_file", args=[doc.pk]))
+        self.assertEqual((response.status_code, response.content), (200, INVOICE))  # the exact PDF back
         for user in [make_staff(), make_user()]:
             self.client.force_login(user)
             for url in [reverse("importer:start"), reverse("importer:from_paper"),

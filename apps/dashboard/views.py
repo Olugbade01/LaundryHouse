@@ -470,3 +470,40 @@ def website_edit(request):
         messages.success(request, "Website details saved.")
         return redirect("dashboard:website_edit")
     return render(request, "dashboard/website_edit.html", {"form": form})
+
+
+# ---------- Diagnostics (owner) ----------
+
+IP_HEADERS = ["REMOTE_ADDR", "HTTP_X_FORWARDED_FOR", "HTTP_CF_CONNECTING_IP", "HTTP_TRUE_CLIENT_IP", "HTTP_X_REAL_IP"]
+
+
+@owner_required
+def diagnostics(request):
+    """
+    After deploying: shows which address headers the host sends (to set CLIENT_IP_HEADER),
+    and sends a test email to the owner (to check the email provider).
+    """
+    from django.conf import settings
+    from django.core.mail import send_mail
+
+    from apps.audit.services import record
+    from apps.core.ratelimit import client_ip
+
+    if request.method == "POST":
+        try:
+            send_mail(f"Test email from {settings.BUSINESS_NAME}",
+                      "If you can read this, email sending works.", None, [request.user.email])
+        except Exception as exc:  # show the provider's error to the owner
+            messages.error(request, f"Sending failed: {exc}")
+        else:
+            record("diagnostics.test_email", request=request)
+            messages.success(request, f"Test email sent to {request.user.email}. Check your inbox and spam folder.")
+        return redirect("dashboard:diagnostics")
+    return render(request, "dashboard/diagnostics.html", {
+        "headers": [(h, request.META.get(h, "")) for h in IP_HEADERS],
+        "client_ip": client_ip(request),
+        "client_ip_header": settings.CLIENT_IP_HEADER or "(not set: using REMOTE_ADDR)",
+        "is_secure": request.is_secure(),
+        "debug": settings.DEBUG,
+        "email_backend": settings.MAILERS["default"]["BACKEND"].rsplit(".", 2)[-2],
+    })

@@ -10,6 +10,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import environ
+from django.utils.csp import CSP
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -26,6 +27,12 @@ BUSINESS_NAME = "Adewumi LaundryHouse"
 SECRET_KEY = env("SECRET_KEY")
 DEBUG = env("DEBUG")
 ALLOWED_HOSTS = env("ALLOWED_HOSTS")
+TESTING = "test" in sys.argv[1:2]
+
+# On Render, the app's own address is provided automatically (e.g. adewumi-laundryhouse.onrender.com).
+RENDER_HOSTNAME = env("RENDER_EXTERNAL_HOSTNAME", default="")
+if RENDER_HOSTNAME:
+    ALLOWED_HOSTS.append(RENDER_HOSTNAME)
 
 
 # Application definition
@@ -56,7 +63,11 @@ INSTALLED_APPS = [
 AUTH_USER_MODEL = "accounts.User"
 
 MIDDLEWARE = [
+    "apps.core.middleware.HealthCheckMiddleware",  # first: /healthz needs nothing else
     "django.middleware.security.SecurityMiddleware",
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
+    # Serves CSS/JS/images efficiently in production (no separate file server needed).
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -91,21 +102,30 @@ TEMPLATES = [
 WSGI_APPLICATION = "laundryhouse.wsgi.application"
 
 
-# Database: PostgreSQL only. Values come from .env.
+# Database: PostgreSQL only. Locally the DB_* values in .env are used; when hosted, one
+# DATABASE_URL (e.g. from Neon, with ?sslmode=require) is used instead.
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": env("DB_NAME"),
-        "USER": env("DB_USER"),
-        "PASSWORD": env("DB_PASSWORD"),
-        "HOST": env("DB_HOST", default="localhost"),
-        "PORT": env("DB_PORT", default="5432"),
-        # Each request runs in one database transaction, so a failed
-        # request never leaves half-saved orders or payments behind.
-        "ATOMIC_REQUESTS": True,
+if env("DATABASE_URL", default=""):
+    DATABASES = {"default": env.db_url("DATABASE_URL")}
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": env("DB_NAME"),
+            "USER": env("DB_USER"),
+            "PASSWORD": env("DB_PASSWORD"),
+            "HOST": env("DB_HOST", default="localhost"),
+            "PORT": env("DB_PORT", default="5432"),
+        }
     }
-}
+DATABASES["default"].update({
+    # Each request runs in one database transaction, so a failed
+    # request never leaves half-saved orders or payments behind.
+    "ATOMIC_REQUESTS": True,
+    # Reuse connections briefly; check they still work (Neon closes idle ones).
+    "CONN_MAX_AGE": env.int("DB_CONN_MAX_AGE", default=0),
+    "CONN_HEALTH_CHECKS": True,
+})
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -143,6 +163,13 @@ AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
 AXES_USERNAME_CALLABLE = "apps.accounts.backends.axes_username"
 AXES_RESET_ON_SUCCESS = True
 AXES_LOCKOUT_TEMPLATE = "accounts/locked_out.html"
+# Lockouts and rate limits use the same visitor address (see CLIENT_IP_HEADER below).
+AXES_CLIENT_IP_CALLABLE = "apps.core.ratelimit.client_ip"
+
+# Which request header holds the visitor's real address when the app runs behind the host's
+# proxy, e.g. HTTP_CF_CONNECTING_IP. Empty = the direct connection address (REMOTE_ADDR).
+# Only set this to a header the proxy always overwrites, or visitors could fake their address.
+CLIENT_IP_HEADER = env("CLIENT_IP_HEADER", default="")
 
 
 # Cache in PostgreSQL (used by rate limits). Create once with: python manage.py createcachetable
@@ -168,22 +195,90 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    # In production: compressed files with version stamps in their names, cached by browsers.
+    "staticfiles": {
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage" if DEBUG or TESTING
+        else "whitenoise.storage.CompressedManifestStaticFilesStorage",
+    },
+}
+# Uploaded invoice PDFs are stored in the database (hosted disks are wiped on restart),
+# so there is no MEDIA_ROOT.
 
-# Uploaded files (old invoice PDFs). Private: there is deliberately no public MEDIA_URL route;
-# files are only served by owner-only views. Include this folder in backups (Phase 10).
-MEDIA_ROOT = BASE_DIR / "media"
+
+# Security. Strict when DEBUG is off (hosted); relaxed locally so http://127.0.0.1 works.
+
+CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
+if RENDER_HOSTNAME:
+    CSRF_TRUSTED_ORIGINS.append(f"https://{RENDER_HOSTNAME}")
+if env.bool("BEHIND_HTTPS_PROXY", default=False):
+    # The host's proxy handles HTTPS and tells Django with this header.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SECURE_SSL_REDIRECT = env.bool("SECURE_SSL_REDIRECT", default=not DEBUG)
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", default=0 if DEBUG else 60 * 60 * 24 * 30)
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "same-origin"
+X_FRAME_OPTIONS = "DENY"
+# HSTS for subdomains/preload is only right on our own domain (not on *.onrender.com, which we
+# don't control). Revisit when a custom domain is added.
+SILENCED_SYSTEM_CHECKS = ["security.W005", "security.W021"]
+# Content Security Policy: the browser only runs scripts and loads files from this site.
+# Inline styles are allowed (a few templates use style=""); inline scripts are not.
+SECURE_CSP = {
+    "default-src": [CSP.SELF],
+    "script-src": [CSP.SELF],
+    "style-src": [CSP.SELF, CSP.UNSAFE_INLINE],
+    "img-src": [CSP.SELF, "data:"],
+    "font-src": [CSP.SELF],
+    "connect-src": [CSP.SELF],
+    "object-src": [CSP.NONE],
+    "base-uri": [CSP.SELF],
+    "form-action": [CSP.SELF],
+    "frame-ancestors": [CSP.NONE],
+}
+# The Django admin lives at a less guessable address when hosted (still protected by login lockouts).
+ADMIN_URL = env("ADMIN_URL", default="admin/")
 
 
-# Email: printed to the terminal during development.
-# The real email provider is chosen with hosting (Phase 10).
+# Email: printed to the terminal during development. When EMAIL_HOST is set (e.g. Brevo's
+# smtp-relay.brevo.com), real email is sent over SMTP with TLS.
 
 # Start of links in emails, e.g. https://example.com (no slash at the end).
-SITE_URL = env("SITE_URL", default="http://127.0.0.1:8000").rstrip("/")
+SITE_URL = env("SITE_URL", default=f"https://{RENDER_HOSTNAME}" if RENDER_HOSTNAME else "http://127.0.0.1:8000").rstrip("/")
 
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Adewumi LaundryHouse <no-reply@localhost>")
 
-MAILERS = {
-    "default": {
-        "BACKEND": "django.core.mail.backends.console.EmailBackend",
-    },
+if env("EMAIL_HOST", default=""):
+    MAILERS = {
+        "default": {
+            "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+            "OPTIONS": {
+                "host": env("EMAIL_HOST"),
+                "port": env.int("EMAIL_PORT", default=587),
+                "username": env("EMAIL_HOST_USER"),
+                "password": env("EMAIL_HOST_PASSWORD"),
+                "use_tls": True,
+                "timeout": 15,
+            },
+        },
+    }
+else:
+    MAILERS = {
+        "default": {
+            "BACKEND": "django.core.mail.backends.console.EmailBackend",
+        },
+    }
+
+
+# Logging: errors and warnings go to the console, where the host shows them.
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "root": {"handlers": ["console"], "level": "WARNING"},
+    "loggers": {"apps": {"handlers": ["console"], "level": "INFO", "propagate": False}},
 }

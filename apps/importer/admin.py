@@ -23,4 +23,4 @@ class ImportRecordAdmin(ViewOnly):
 @admin.register(ImportDocument)
 class ImportDocumentAdmin(ViewOnly):
     list_display = ["original_name", "uploaded_by", "uploaded_at"]
-    exclude = ["file"]  # open PDFs from the owner's import screen, not via a public link
+    exclude = ["content"]  # open PDFs from the owner's import screen

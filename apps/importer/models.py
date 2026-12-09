@@ -4,9 +4,13 @@ from django.utils import timezone
 
 
 class ImportDocument(models.Model):
-    """An uploaded old invoice PDF, kept as evidence. Not public: only the owner can open it."""
+    """
+    An uploaded old invoice PDF, kept as evidence. Not public: only the owner can open it.
+    Stored in the database (max 10 MB each) because hosted disks are wiped on restart,
+    and so it is included in the database backups.
+    """
 
-    file = models.FileField(upload_to="imports/%Y/%m/")
+    content = models.BinaryField()
     original_name = models.CharField(max_length=255)
     sha256 = models.CharField(max_length=64, db_index=True, help_text="Spots the same PDF uploaded twice")
     text = models.TextField(blank=True, help_text="Text read from the PDF")

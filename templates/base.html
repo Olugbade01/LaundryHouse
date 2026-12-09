@@ -47,6 +47,7 @@
                 <ul class="dropdown-menu dropdown-menu-end">
                   <li><a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'dashboard:website_edit' %}">{% icon "globe" 18 %}Website details</a></li>
                   <li><a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'importer:start' %}">{% icon "upload" 18 %}Import old records</a></li>
+                  <li><a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'dashboard:diagnostics' %}">{% icon "alert" 18 %}Diagnostics</a></li>
                 </ul>
               </li>
             {% endif %}
@@ -127,6 +128,7 @@
     {% endif %}
   </nav>
   <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
+  <script src="{% static 'js/site.js' %}"></script>
 </body>
 {% endwith %}
 </html>

@@ -1,0 +1,77 @@
+# Nightly database backup: dump -> encrypt -> upload to Backblaze B2 -> delete backups older than 30 days.
+# Needs repository secrets: BACKUP_DATABASE_URL, BACKUP_PASSPHRASE, B2_KEY_ID, B2_APP_KEY,
+# B2_BUCKET, B2_ENDPOINT, B2_REGION. See docs/BACKUPS.md.
+name: Nightly database backup
+
+on:
+  schedule:
+    - cron: "30 0 * * *"   # 01:30 in Lagos (00:30 UTC)
+  workflow_dispatch: {}     # "Run workflow" button for a backup right now
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PG_MAJOR: ${{ vars.PG_MAJOR || '17' }}   # must be >= the Neon database's Postgres version
+      AWS_ACCESS_KEY_ID: ${{ secrets.B2_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.B2_APP_KEY }}
+      AWS_DEFAULT_REGION: ${{ secrets.B2_REGION }}
+      B2_BUCKET: ${{ secrets.B2_BUCKET }}
+      B2_ENDPOINT: ${{ secrets.B2_ENDPOINT }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the PostgreSQL client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq "postgresql-client-${PG_MAJOR}"
+
+      - name: Dump the database and record row counts
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          export PATH="/usr/lib/postgresql/${PG_MAJOR}/bin:$PATH"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -At -F ' ' -f scripts/backup_counts.sql > counts.txt
+          pg_dump "$DATABASE_URL" --format=custom --no-owner --no-acl --file=backup.dump
+          pg_restore --list backup.dump > /dev/null   # the file is a readable dump
+          cat counts.txt
+
+      - name: Encrypt (AES-256, passphrase kept only in GitHub secrets)
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 --output backup.dump.gpg backup.dump
+          rm backup.dump
+          sha256sum backup.dump.gpg | cut -d' ' -f1 > backup.sha256
+
+      - name: Upload to Backblaze B2
+        run: |
+          set -euo pipefail
+          name="db/laundryhouse-$(date -u +%Y-%m-%d-%H%M)"
+          aws s3 cp backup.dump.gpg "s3://${B2_BUCKET}/${name}.dump.gpg" --endpoint-url "$B2_ENDPOINT" --only-show-errors
+          aws s3 cp counts.txt      "s3://${B2_BUCKET}/${name}.counts.txt" --endpoint-url "$B2_ENDPOINT" --only-show-errors
+          aws s3 cp backup.sha256   "s3://${B2_BUCKET}/${name}.sha256" --endpoint-url "$B2_ENDPOINT" --only-show-errors
+          echo "Uploaded ${name} ($(du -h backup.dump.gpg | cut -f1))"
+
+      - name: Delete backups older than 30 days
+        run: |
+          set -euo pipefail
+          cutoff=$(date -u -d '30 days ago' +%Y-%m-%dT%H:%M:%S)
+          aws s3api list-objects-v2 --bucket "$B2_BUCKET" --prefix db/ --endpoint-url "$B2_ENDPOINT" \
+            --query "Contents[?LastModified<'${cutoff}'].Key" --output text | tr '\t' '\n' | grep -v '^None$' | \
+          while read -r key; do
+            [ -n "$key" ] && aws s3 rm "s3://${B2_BUCKET}/${key}" --endpoint-url "$B2_ENDPOINT" --only-show-errors && echo "deleted $key"
+          done || true

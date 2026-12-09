@@ -22,5 +22,16 @@ def is_rate_limited(key, limit, window_seconds):
 
 
 def client_ip(request):
-    # Behind a proxy in production this must be revisited (Phase 10).
+    """
+    The visitor's address, used for rate limits and login lockouts.
+    Behind the host's proxy every visitor arrives from the proxy's address, so settings.CLIENT_IP_HEADER
+    names the header that carries the real one. Check it on /staff/diagnostics/ after deploying.
+    """
+    from django.conf import settings
+
+    header = getattr(settings, "CLIENT_IP_HEADER", "")
+    if header:
+        value = request.META.get(header, "").split(",")[0].strip()
+        if value:
+            return value
     return request.META.get("REMOTE_ADDR", "")

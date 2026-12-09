@@ -118,11 +118,16 @@ a public website, a customer portal, and a staff/owner dashboard.
    phone, email, date, total, paid). The owner checks everything. Imported orders get a new ALH- number, keep the
    old prices and date, record "paid before" as a payment with method "Paid before (old record)" and no receipt,
    record items already collected as one hand-over, and send no message. All normal rules apply afterwards.
-   Uploaded PDFs live in media/ (private, owner-only download) and must be included in backups.
-10. Hardening, hosting, email provider, nightly backups with off-site copy and a tested restore
+   Uploaded PDFs are stored in the database (private, owner-only download), so database backups include them.
+10. Hardening, hosting, email provider, nightly backups with off-site copy and a tested restore.
+   Free plan first (owner, 2026-12-08): Render free web service + Neon free Postgres (Frankfurt) + Brevo free
+   email (300/day) + encrypted nightly backups to Backblaze B2 via GitHub Actions (kept 30 days) with a monthly
+   automatic restore test. Added gunicorn and whitenoise. Security headers, CSP (no inline scripts), HTTPS-only
+   cookies, private admin URL, /healthz without DB access, owner Diagnostics page. Setup steps: docs/DEPLOY.md,
+   docs/BACKUPS.md. After the first deploy: set CLIENT_IP_HEADER from the Diagnostics page.
 11. Later: online payment and open decisions
 
 ## Open decisions (do not invent; v1 assumption in brackets)
 Pickup/delivery (none) · weighing vs per-item (per item) · deposits (not required) ·
 discounts (none) · branches (one shop, optional field) · notification channels (in-app + email) ·
-online payment provider (later) · hosting and email provider (later) · automatic WhatsApp provider (later).
+online payment provider (later) · hosting and email (free plans for now; own domain later) · automatic WhatsApp provider (later).

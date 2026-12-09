@@ -2,7 +2,8 @@
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.http import FileResponse
+from django.http import HttpResponse
+from django.utils.http import content_disposition_header
 from django.shortcuts import get_object_or_404, redirect, render
 
 from apps.accounts.roles import owner_required
@@ -65,4 +66,6 @@ def from_document(request, doc_id):
 def document_file(request, doc_id):
     """The original PDF. Owner only; uploaded files are never served publicly."""
     doc = get_object_or_404(ImportDocument, pk=doc_id)
-    return FileResponse(doc.file.open("rb"), content_type="application/pdf", filename=doc.original_name)
+    response = HttpResponse(bytes(doc.content), content_type="application/pdf")
+    response["Content-Disposition"] = content_disposition_header(as_attachment=False, filename=doc.original_name)
+    return response

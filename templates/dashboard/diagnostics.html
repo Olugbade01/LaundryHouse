@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Diagnostics | {{ block.super }}{% endblock %}
+{% block content %}
+<div class="page-head"><h1 class="h3">Diagnostics</h1></div>
+<div class="row g-3">
+  <div class="col-12 col-lg-7">
+    <div class="card"><div class="card-body">
+      <h2 class="h6">Your address as the server sees it</h2>
+      <p class="small text-muted">Used for login lockouts and rate limits. After deploying, compare these with your real
+        address (search "what is my IP"). <code>CLIENT_IP_HEADER</code> should name the header that shows your real
+        address and that the host's proxy always sets itself.</p>
+      <div class="table-responsive mb-2"><table class="table table-sm mb-0">
+        {% for name, value in headers %}<tr><th class="small">{{ name }}</th><td class="small text-break">{{ value|default:"(empty)" }}</td></tr>{% endfor %}
+      </table></div>
+      <p class="small mb-0">Setting: <code>{{ client_ip_header }}</code> → address used: <strong>{{ client_ip }}</strong></p>
+    </div></div>
+  </div>
+  <div class="col-12 col-lg-5">
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="h6">Email</h2>
+      <p class="small">Sending with: <strong>{{ email_backend }}</strong>{% if email_backend == "console" %} (printed to the server log, not really sent){% endif %}</p>
+      <form method="post">{% csrf_token %}<button class="btn btn-primary" type="submit">Send me a test email</button></form>
+    </div></div>
+    <div class="card"><div class="card-body small">
+      <div>HTTPS: <strong>{{ is_secure|yesno:"yes,no" }}</strong></div>
+      <div>Debug mode: <strong>{{ debug|yesno:"ON (not safe when hosted),off" }}</strong></div>
+    </div></div>
+  </div>
+</div>
+{% endblock %}

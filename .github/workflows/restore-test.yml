@@ -1,0 +1,96 @@
+# Monthly proof that the backups work: restore the newest one into an empty database and check it.
+# A backup that has never been restored is not a backup. See docs/BACKUPS.md.
+name: Monthly restore test
+
+on:
+  schedule:
+    - cron: "0 3 1 * *"   # 1st of every month, 04:00 in Lagos
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  restore-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PG_MAJOR: ${{ vars.PG_MAJOR || '17' }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.B2_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.B2_APP_KEY }}
+      AWS_DEFAULT_REGION: ${{ secrets.B2_REGION }}
+      B2_BUCKET: ${{ secrets.B2_BUCKET }}
+      B2_ENDPOINT: ${{ secrets.B2_ENDPOINT }}
+      RESTORED_URL: postgres://postgres:restoretest@localhost:5432/restored
+    services:
+      postgres:
+        image: postgres:${{ vars.PG_MAJOR || '17' }}
+        env:
+          POSTGRES_PASSWORD: restoretest
+          POSTGRES_DB: restored
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the PostgreSQL client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq "postgresql-client-${PG_MAJOR}"
+
+      - name: Download the newest backup
+        run: |
+          set -euo pipefail
+          key=$(aws s3api list-objects-v2 --bucket "$B2_BUCKET" --prefix db/ --endpoint-url "$B2_ENDPOINT" \
+                  --query "sort_by(Contents[?ends_with(Key, '.dump.gpg')], &LastModified)[-1].Key" --output text)
+          [ "$key" != "None" ] || { echo "No backups found"; exit 1; }
+          base="${key%.dump.gpg}"
+          echo "Testing $key"
+          aws s3 cp "s3://${B2_BUCKET}/${key}" backup.dump.gpg --endpoint-url "$B2_ENDPOINT" --only-show-errors
+          aws s3 cp "s3://${B2_BUCKET}/${base}.counts.txt" counts.expected --endpoint-url "$B2_ENDPOINT" --only-show-errors
+          aws s3 cp "s3://${B2_BUCKET}/${base}.sha256" backup.sha256 --endpoint-url "$B2_ENDPOINT" --only-show-errors
+          [ "$(sha256sum backup.dump.gpg | cut -d' ' -f1)" = "$(cat backup.sha256)" ] || { echo "Checksum mismatch"; exit 1; }
+          # Backups should be nightly: fail if the newest is more than 2 days old.
+          modified=$(aws s3api head-object --bucket "$B2_BUCKET" --key "$key" --endpoint-url "$B2_ENDPOINT" --query LastModified --output text)
+          age=$(( ($(date -u +%s) - $(date -u -d "$modified" +%s)) / 3600 ))
+          echo "Newest backup is ${age} hours old"
+          [ "$age" -le 48 ] || { echo "The nightly backup has stopped working"; exit 1; }
+
+      - name: Decrypt and restore into an empty database
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          export PATH="/usr/lib/postgresql/${PG_MAJOR}/bin:$PATH"
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --decrypt --output backup.dump backup.dump.gpg
+          pg_restore --no-owner --no-acl --dbname="$RESTORED_URL" backup.dump 2> restore.log || true
+          cat restore.log
+          # Errors about things outside our tables are tolerated; the checks below decide.
+
+      - name: Check every row came back
+        run: |
+          set -euo pipefail
+          export PATH="/usr/lib/postgresql/${PG_MAJOR}/bin:$PATH"
+          psql "$RESTORED_URL" -v ON_ERROR_STOP=1 -At -F ' ' -f scripts/backup_counts.sql > counts.restored
+          # Includes the count of append-only triggers that protect financial records.
+          diff -u counts.expected counts.restored && echo "Row counts and protections match the live database at backup time"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      - name: The app's code matches the restored database
+        env:
+          DATABASE_URL: ${{ env.RESTORED_URL }}
+          SECRET_KEY: restore-test-only
+          DEBUG: "True"
+        run: |
+          set -euo pipefail
+          pip install -q -r requirements.txt
+          python manage.py check
+          python manage.py migrate --check   # fails if the backup is missing any migration
+          echo "Restore test passed."

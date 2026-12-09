@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
 
@@ -10,5 +11,5 @@ urlpatterns = [
     path("staff/import/", include("apps.importer.urls")),
     path("staff/", include("apps.dashboard.urls")),
     path("", include("apps.portal.urls")),
-    path("admin/", admin.site.urls),
+    path(settings.ADMIN_URL, admin.site.urls),
 ]
