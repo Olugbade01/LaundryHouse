@@ -16,11 +16,11 @@
     <a class="list-group-item list-group-item-action" href="{% url 'portal:order_detail' order.order_number %}">
       <div class="d-flex justify-content-between">
         <strong>{{ order.order_number }}</strong>
-        <span class="badge {% if order.status == 'ready' %}text-bg-success{% else %}text-bg-secondary{% endif %}">{{ order.get_status_display }}</span>
+        <span class="{{ order.status|status_class }}">{{ order.get_status_display }}</span>
       </div>
       <div class="d-flex flex-wrap justify-content-between small text-muted">
         <span>{{ order.created_at|date:"j M Y" }} · {{ order.items_in }} item{{ order.items_in|pluralize }}</span>
-        <span>{{ order.total|naira }}{% if order.balance > 0 and order.status != "cancelled" %} · <span class="text-danger">to pay {{ order.balance|naira }}</span>{% endif %}</span>
+        <span>{{ order.total|naira }}{% if order.balance > 0 and order.status != "cancelled" %} · <span class="owes">to pay {{ order.balance|naira }}</span>{% endif %}</span>
       </div>
     </a>
   {% empty %}

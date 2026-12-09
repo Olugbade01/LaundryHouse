@@ -2,7 +2,7 @@
 {% block title %}Contact | {{ block.super }}{% endblock %}
 {% block meta_description %}Address, opening hours and contact details for {{ BUSINESS_NAME }}{% endblock %}
 {% block content %}
-<h1 class="h3 mb-3">Contact and opening hours</h1>
+<div class="page-head"><h1 class="h3">Contact and opening hours</h1></div>
 {% if site.address or site.hours_lines or site.phone or site.whatsapp or site.email %}
   {% include "website/includes/visit.html" %}
 {% else %}

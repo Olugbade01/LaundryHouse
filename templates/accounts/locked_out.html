@@ -1,7 +1,8 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load static %}
 {% block title %}Account locked | {{ block.super }}{% endblock %}
 {% block content %}
 <div class="form-narrow">
+  <img class="auth-mark" src="{% static 'img/logo.svg' %}" alt="">
   <h1 class="h3">Too many failed attempts</h1>
   <p>For your security, logging in is paused for 15 minutes. You can also
      <a href="{% url 'password_reset' %}">reset your password</a>.</p>

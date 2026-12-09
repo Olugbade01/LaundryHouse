@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% load core_tags %}
 {% block title %}Services | {{ block.super }}{% endblock %}
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+<div class="page-head">
   <h1 class="h3 mb-0">Services and prices</h1>
   {% if is_owner %}<a class="btn btn-primary" href="{% url 'dashboard:service_new' %}">Add service</a>{% endif %}
 </div>

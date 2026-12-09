@@ -8,11 +8,11 @@
     <a class="list-group-item list-group-item-action" href="{% url 'dashboard:order_detail' order.order_number %}">
       <div class="d-flex justify-content-between">
         <strong>{{ order.order_number }}</strong>
-        <span class="badge {% if order.status == 'ready' %}text-bg-success{% else %}text-bg-secondary{% endif %}">{{ order.get_status_display }}</span>
+        <span class="{{ order.status|status_class }}">{{ order.get_status_display }}</span>
       </div>
       <div class="d-flex flex-wrap justify-content-between small text-muted">
         <span>{{ order.customer_name }} · {{ order.customer_phone|phone_display }}</span>
-        <span>{{ order.items_undelivered }} of {{ order.items_in }} item{{ order.items_in|pluralize }} here{% if order.balance > 0 %} · <span class="text-danger">owes {{ order.balance|naira }}</span>{% endif %}</span>
+        <span>{{ order.items_undelivered }} of {{ order.items_in }} item{{ order.items_in|pluralize }} here{% if order.balance > 0 %} · <span class="owes">owes {{ order.balance|naira }}</span>{% endif %}</span>
       </div>
       <div class="small text-muted">In since {{ order.created_at|date:"j M Y" }} ({{ order.created_at|timesince }})</div>
     </a>

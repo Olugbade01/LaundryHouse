@@ -1,7 +1,7 @@
 {% load core_tags %}{# What a customer sees about one order. No staff notes. #}
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+<div class="page-head">
   <h1 class="h3 mb-0">{{ order.order_number }}</h1>
-  <span class="badge fs-6 {% if order.status == 'ready' %}text-bg-success{% elif order.status == 'cancelled' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">{{ order.get_status_display }}</span>
+  <span class="{{ order.status|status_class }}">{{ order.get_status_display }}</span>
 </div>
 <p class="text-muted">Brought in {{ order.created_at|date:"j M Y, H:i" }}</p>
 

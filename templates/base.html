@@ -2,69 +2,131 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="{% block meta_description %}{{ BUSINESS_NAME }}{% endblock %}">
+  <meta name="theme-color" content="#0b5d8f">
   <title>{% block title %}{{ BUSINESS_NAME }}{% endblock %}</title>
+  <link rel="icon" href="{% static 'img/logo.svg' %}" type="image/svg+xml">
   <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
   <link rel="stylesheet" href="{% static 'css/site.css' %}">
 </head>
-<body class="d-flex flex-column min-vh-100">
-  <nav class="navbar navbar-expand-md navbar-dark bg-primary d-print-none">
+{% with v=request.resolver_match.view_name %}
+<body class="d-flex flex-column min-vh-100 has-tabbar">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  {% if is_shop_staff %}
+  <div class="staff-strip d-print-none">
+    <div class="container d-flex justify-content-between py-1">
+      <span><strong>Staff area</strong> · {{ user.get_short_name }} ({% if is_owner %}Owner{% else %}Staff{% endif %})</span>
+      <a class="text-reset" href="{% url 'home' %}">View website</a>
+    </div>
+  </div>
+  {% endif %}
+
+  <nav class="navbar {% if is_shop_staff %}navbar-expand-xl{% else %}navbar-expand-lg{% endif %} site-nav sticky-top d-print-none" aria-label="Main menu">
     <div class="container">
-      <a class="navbar-brand fw-semibold" href="{% url 'home' %}">{{ BUSINESS_NAME }}</a>
-      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
+      <a class="navbar-brand" href="{% if is_shop_staff %}{% url 'dashboard:home' %}{% else %}{% url 'home' %}{% endif %}">
+        <img src="{% static 'img/logo.svg' %}" alt="">
+        <span>{{ BUSINESS_NAME }}{% if is_shop_staff %}<span class="brand-sub">Dashboard</span>{% endif %}</span>
+      </a>
+      <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
               aria-controls="mainNav" aria-expanded="false" aria-label="Menu">
         <span class="navbar-toggler-icon"></span>
       </button>
       <div class="collapse navbar-collapse" id="mainNav">
-        <ul class="navbar-nav ms-auto">
+        <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-1">
           {% if is_shop_staff %}
-            <li class="nav-item"><a class="nav-link" href="{% url 'dashboard:home' %}">Dashboard</a></li>
-            <li class="nav-item"><a class="nav-link" href="{% url 'dashboard:order_list' %}">Orders</a></li>
-            <li class="nav-item"><a class="nav-link" href="{% url 'dashboard:order_new' %}">New order</a></li>
-            <li class="nav-item"><a class="nav-link" href="{% url 'dashboard:service_list' %}">Services</a></li>
-          {% endif %}
-          {% if user.is_authenticated and not is_shop_staff %}
-            <li class="nav-item"><a class="nav-link" href="{% url 'portal:orders' %}">My orders</a></li>
-            <li class="nav-item"><a class="nav-link" href="{% url 'portal:notifications' %}">Messages{% if unread_notifications %} <span class="badge text-bg-warning">{{ unread_notifications }}</span>{% endif %}</a></li>
-            <li class="nav-item"><a class="nav-link" href="{% url 'portal:my_details' %}">My details</a></li>
-          {% endif %}
-          {% if not is_shop_staff %}
-            <li class="nav-item"><a class="nav-link" href="{% url 'portal:track' %}">Track an order</a></li>
-            {% if site.show_prices %}<li class="nav-item"><a class="nav-link" href="{% url 'prices' %}">Prices</a></li>{% endif %}
-            <li class="nav-item"><a class="nav-link" href="{% url 'contact' %}">Contact</a></li>
-          {% endif %}
-          {% if is_owner %}
-            <li class="nav-item"><a class="nav-link" href="{% url 'dashboard:website_edit' %}">Website</a></li>
-            <li class="nav-item"><a class="nav-link" href="{% url 'importer:start' %}">Import</a></li>
+            <li class="nav-item"><a class="nav-link {% if v == 'dashboard:home' %}active{% endif %}" href="{% url 'dashboard:home' %}">{% icon "home" 18 %}Dashboard</a></li>
+            <li class="nav-item"><a class="nav-link {% if v|startswith:'dashboard:order' and v != 'dashboard:order_new' %}active{% endif %}" href="{% url 'dashboard:order_list' %}">{% icon "orders" 18 %}Orders</a></li>
+            <li class="nav-item"><a class="nav-link {% if v == 'dashboard:order_new' %}active{% endif %}" href="{% url 'dashboard:order_new' %}">{% icon "plus" 18 %}New order</a></li>
+            <li class="nav-item"><a class="nav-link {% if v == 'dashboard:balances' %}active{% endif %}" href="{% url 'dashboard:balances' %}">{% icon "wallet" 18 %}Money owed</a></li>
+            <li class="nav-item"><a class="nav-link {% if v|startswith:'dashboard:service' %}active{% endif %}" href="{% url 'dashboard:service_list' %}">{% icon "tag" 18 %}Services</a></li>
+            {% if is_owner %}
+              <li class="nav-item dropdown">
+                <a class="nav-link dropdown-toggle {% if v == 'dashboard:website_edit' or v|startswith:'importer:' %}active{% endif %}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">{% icon "user" 18 %}Owner</a>
+                <ul class="dropdown-menu dropdown-menu-end">
+                  <li><a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'dashboard:website_edit' %}">{% icon "globe" 18 %}Website details</a></li>
+                  <li><a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'importer:start' %}">{% icon "upload" 18 %}Import old records</a></li>
+                </ul>
+              </li>
+            {% endif %}
+          {% else %}
+            {% if user.is_authenticated %}
+              <li class="nav-item"><a class="nav-link {% if v|startswith:'portal:order' or v == 'portal:receipt' %}active{% endif %}" href="{% url 'portal:orders' %}">{% icon "basket" 18 %}My orders</a></li>
+              <li class="nav-item"><a class="nav-link {% if v == 'portal:notifications' %}active{% endif %}" href="{% url 'portal:notifications' %}">{% icon "bell" 18 %}Messages{% if unread_notifications %} <span class="count-badge">{{ unread_notifications }}</span>{% endif %}</a></li>
+              <li class="nav-item"><a class="nav-link {% if v == 'portal:my_details' %}active{% endif %}" href="{% url 'portal:my_details' %}">{% icon "user" 18 %}My details</a></li>
+            {% endif %}
+            <li class="nav-item"><a class="nav-link {% if v == 'portal:track' %}active{% endif %}" href="{% url 'portal:track' %}">{% icon "search" 18 %}Track an order</a></li>
+            {% if site.show_prices %}<li class="nav-item"><a class="nav-link {% if v == 'prices' %}active{% endif %}" href="{% url 'prices' %}">{% icon "tag" 18 %}Prices</a></li>{% endif %}
+            <li class="nav-item"><a class="nav-link {% if v == 'contact' %}active{% endif %}" href="{% url 'contact' %}">{% icon "pin" 18 %}Contact</a></li>
           {% endif %}
           {% if user.is_authenticated %}
-            <li class="nav-item"><span class="navbar-text me-3">{{ user.get_short_name }}</span></li>
             <li class="nav-item">
               <form method="post" action="{% url 'logout' %}">{% csrf_token %}
-                <button class="btn btn-link nav-link" type="submit">Log out</button>
+                <button class="btn btn-link nav-link" type="submit">{% icon "logout" 18 %}Log out</button>
               </form>
             </li>
           {% else %}
-            <li class="nav-item"><a class="nav-link" href="{% url 'login' %}">Log in</a></li>
-            <li class="nav-item"><a class="nav-link" href="{% url 'register' %}">Create account</a></li>
+            <li class="nav-item"><a class="nav-link {% if v == 'login' %}active{% endif %}" href="{% url 'login' %}">{% icon "user" 18 %}Log in</a></li>
+            <li class="nav-item"><a class="btn btn-primary btn-register" href="{% url 'register' %}">Create account</a></li>
           {% endif %}
         </ul>
       </div>
     </div>
   </nav>
 
-  <main class="container py-4 flex-grow-1">
+  <main id="main" class="container py-4 flex-grow-1">
     {% for message in messages %}
-      <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %}">{{ message }}</div>
+      <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %}" role="status">{{ message }}</div>
     {% endfor %}
     {% block content %}{% endblock %}
   </main>
 
-  <footer class="border-top py-3 text-center text-muted small d-print-none">
-    <div>&copy; {% now "Y" %} {{ BUSINESS_NAME }}</div>
-    {% if site.phone %}<div>Call us: <a href="tel:{{ site.phone }}">{{ site.phone|phone_display }}</a></div>{% endif %}
+  <footer class="site-footer py-4 d-print-none">
+    <div class="container">
+      <div class="row g-3 align-items-start">
+        <div class="col-12 col-md-5 d-flex gap-2 align-items-center">
+          <img src="{% static 'img/logo.svg' %}" alt="" width="32" height="32">
+          <div>
+            <div class="fw-bold text-body">{{ BUSINESS_NAME }}</div>
+            {% if site.tagline %}<div class="small">{{ site.tagline }}</div>{% endif %}
+          </div>
+        </div>
+        <div class="col-6 col-md-3 small">
+          <div><a href="{% url 'portal:track' %}">Track an order</a></div>
+          {% if site.show_prices %}<div><a href="{% url 'prices' %}">Prices</a></div>{% endif %}
+          <div><a href="{% url 'contact' %}">Contact</a></div>
+        </div>
+        <div class="col-6 col-md-4 small">
+          {% if site.phone %}<div><a href="tel:{{ site.phone }}">Call us: {{ site.phone|phone_display }}</a></div>{% endif %}
+          {% if site.whatsapp %}<div><a href="{{ site.whatsapp_link }}" target="_blank" rel="noopener">WhatsApp: {{ site.whatsapp|phone_display }}</a></div>{% endif %}
+          <div class="mt-1">&copy; {% now "Y" %} {{ BUSINESS_NAME }}</div>
+        </div>
+      </div>
+    </div>
   </footer>
+
+  {# Bottom tab bar on phones: the few places each kind of user goes most. #}
+  <nav class="tabbar d-md-none d-print-none" aria-label="Quick menu">
+    {% if is_shop_staff %}
+      <a class="{% if v == 'dashboard:home' %}active{% endif %}" href="{% url 'dashboard:home' %}">{% icon "home" 22 %}Home</a>
+      <a class="{% if v|startswith:'dashboard:order' and v != 'dashboard:order_new' %}active{% endif %}" href="{% url 'dashboard:order_list' %}">{% icon "orders" 22 %}Orders</a>
+      <a class="{% if v == 'dashboard:order_new' %}active{% endif %}" href="{% url 'dashboard:order_new' %}">{% icon "plus" 22 %}New</a>
+      <a class="{% if v == 'dashboard:balances' %}active{% endif %}" href="{% url 'dashboard:balances' %}">{% icon "wallet" 22 %}Owed</a>
+      <a class="{% if v == 'dashboard:undelivered' %}active{% endif %}" href="{% url 'dashboard:undelivered' %}">{% icon "box" 22 %}In shop</a>
+    {% elif user.is_authenticated %}
+      <a class="{% if v|startswith:'portal:order' %}active{% endif %}" href="{% url 'portal:orders' %}">{% icon "basket" 22 %}Orders</a>
+      <a class="{% if v == 'portal:notifications' %}active{% endif %}" href="{% url 'portal:notifications' %}">{% icon "bell" 22 %}Messages{% if unread_notifications %}<span class="count-badge">{{ unread_notifications }}</span>{% endif %}</a>
+      <a class="{% if v == 'portal:track' %}active{% endif %}" href="{% url 'portal:track' %}">{% icon "search" 22 %}Track</a>
+      <a class="{% if v == 'portal:my_details' %}active{% endif %}" href="{% url 'portal:my_details' %}">{% icon "user" 22 %}Me</a>
+    {% else %}
+      <a class="{% if v == 'home' %}active{% endif %}" href="{% url 'home' %}">{% icon "home" 22 %}Home</a>
+      <a class="{% if v == 'portal:track' %}active{% endif %}" href="{% url 'portal:track' %}">{% icon "search" 22 %}Track</a>
+      <a class="{% if v == 'contact' %}active{% endif %}" href="{% url 'contact' %}">{% icon "pin" 22 %}Contact</a>
+      <a class="{% if v == 'login' or v == 'register' %}active{% endif %}" href="{% url 'login' %}">{% icon "user" 22 %}Log in</a>
+    {% endif %}
+  </nav>
   <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
 </body>
+{% endwith %}
 </html>

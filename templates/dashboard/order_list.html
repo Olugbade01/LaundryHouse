@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% load core_tags %}
 {% block title %}Orders | {{ block.super }}{% endblock %}
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+<div class="page-head">
   <h1 class="h3 mb-0">Orders</h1>
   <a class="btn btn-primary" href="{% url 'dashboard:order_new' %}">New order</a>
 </div>
@@ -39,11 +39,11 @@
     <a class="list-group-item list-group-item-action" href="{% url 'dashboard:order_detail' order.order_number %}">
       <div class="d-flex justify-content-between">
         <strong>{{ order.order_number }}</strong>
-        <span class="badge text-bg-secondary">{{ order.get_status_display }}</span>
+        <span class="{{ order.status|status_class }}">{{ order.get_status_display }}</span>
       </div>
       <div class="d-flex flex-wrap justify-content-between small text-muted">
         <span>{{ order.customer_name }} · {{ order.customer_phone|phone_display }}{% if order.is_guest %} · guest{% endif %}</span>
-        <span>{{ order.total|naira }}{% if order.balance > 0 and order.status != "cancelled" %} · <span class="text-danger">owes {{ order.balance|naira }}</span>{% endif %}</span>
+        <span>{{ order.total|naira }}{% if order.balance > 0 and order.status != "cancelled" %} · <span class="owes">owes {{ order.balance|naira }}</span>{% endif %}</span>
       </div>
       <div class="small text-muted">{{ order.created_at|date:"j M Y, H:i" }} · {{ order.items_collected }} of {{ order.items_in }} items collected</div>
     </a>

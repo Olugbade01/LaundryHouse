@@ -1,47 +1,62 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load core_tags %}
 {% block meta_description %}{% if site.tagline %}{{ site.tagline }}{% else %}{{ BUSINESS_NAME }}{% endif %}{% endblock %}
 {% block content %}
-<section class="text-center py-4 py-md-5">
-  <h1 class="display-6 fw-semibold mb-2">{{ BUSINESS_NAME }}</h1>
-  {% if site.tagline %}<p class="lead text-muted">{{ site.tagline }}</p>{% endif %}
-  <div class="d-flex flex-wrap justify-content-center gap-2 mt-4">
-    <a class="btn btn-primary btn-lg" href="{% url 'portal:track' %}">Track your order</a>
-    {% if site.show_prices %}<a class="btn btn-outline-primary btn-lg" href="{% url 'prices' %}">Services and prices</a>{% endif %}
-    {% if not user.is_authenticated %}<a class="btn btn-outline-secondary btn-lg" href="{% url 'register' %}">Create an account</a>{% endif %}
+<section class="hero mb-5">
+  <div class="row g-4 align-items-center">
+    <div class="col-12 col-lg-7">
+      <span class="eyebrow">{% icon "sparkle" 16 %}Laundry</span>
+      <h1 class="mt-3 mb-2">{{ BUSINESS_NAME }}</h1>
+      {% if site.tagline %}<p class="lead mb-4">{{ site.tagline }}</p>{% else %}<p class="lead mb-4">Drop off, track online, collect when it's ready.</p>{% endif %}
+      <div class="d-flex flex-wrap gap-2">
+        {% if site.show_prices %}<a class="btn btn-light-on-dark btn-lg" href="{% url 'prices' %}">{% icon "tag" %}Services and prices</a>{% endif %}
+        {% if not user.is_authenticated %}<a class="btn btn-outline-light btn-lg" href="{% url 'register' %}">Create an account</a>{% endif %}
+      </div>
+    </div>
+    <div class="col-12 col-lg-5">
+      <form class="track-box" method="post" action="{% url 'portal:track' %}">{% csrf_token %}
+        <h2 class="h5 d-flex align-items-center gap-2 mb-1">{% icon "search" %}Track your order</h2>
+        <p class="small text-muted mb-3">Use the order number on your drop-off ticket.</p>
+        <label class="form-label" for="hero-order">Order number</label>
+        <input class="form-control mb-2" id="hero-order" name="order_number" placeholder="ALH-000123" required maxlength="20">
+        <label class="form-label" for="hero-phone">Phone number</label>
+        <input class="form-control mb-3" id="hero-phone" name="phone" type="tel" autocomplete="tel" required maxlength="30">
+        <button class="btn btn-primary w-100" type="submit">Find my order</button>
+      </form>
+    </div>
   </div>
 </section>
 
 {% if site.about %}
-<section class="mb-5 mx-auto" style="max-width: 40rem">
-  <p class="fs-5">{{ site.about|linebreaksbr }}</p>
+<section class="mb-5 mx-auto text-center" style="max-width: 42rem">
+  <p class="fs-5 mb-0">{{ site.about|linebreaksbr }}</p>
 </section>
 {% endif %}
 
 <section class="mb-5">
-  <h2 class="h4 mb-3">How it works</h2>
+  <h2 class="h3 mb-3">How it works</h2>
   <div class="row g-3">
     <div class="col-12 col-md-6 col-lg-3"><div class="card h-100"><div class="card-body">
-      <h3 class="h6">1. Drop off</h3>
-      <p class="mb-0 small">We count your clothes and give you a drop-off ticket with your order number.</p>
+      <div class="d-flex align-items-center gap-2 mb-2"><span class="step-num">1</span><h3 class="h6 mb-0">Drop off</h3></div>
+      <p class="mb-0 small text-muted">We count your clothes and give you a drop-off ticket with your order number.</p>
     </div></div></div>
     <div class="col-12 col-md-6 col-lg-3"><div class="card h-100"><div class="card-body">
-      <h3 class="h6">2. Track</h3>
-      <p class="mb-0 small">Check progress online with your order number and phone number, or create an account to see all your orders.</p>
+      <div class="d-flex align-items-center gap-2 mb-2"><span class="step-num">2</span><h3 class="h6 mb-0">Track</h3></div>
+      <p class="mb-0 small text-muted">Check progress online with your order number and phone number, or create an account to see all your orders.</p>
     </div></div></div>
     <div class="col-12 col-md-6 col-lg-3"><div class="card h-100"><div class="card-body">
-      <h3 class="h6">3. Pay</h3>
-      <p class="mb-0 small">Pay by cash, bank transfer or POS, in full or in parts. You get a receipt every time.</p>
+      <div class="d-flex align-items-center gap-2 mb-2"><span class="step-num">3</span><h3 class="h6 mb-0">Pay</h3></div>
+      <p class="mb-0 small text-muted">Pay by cash, bank transfer or POS, in full or in parts. You get a receipt every time.</p>
     </div></div></div>
     <div class="col-12 col-md-6 col-lg-3"><div class="card h-100"><div class="card-body">
-      <h3 class="h6">4. Collect</h3>
-      <p class="mb-0 small">We let you know when your order is ready. Items are handed over once the balance is paid.</p>
+      <div class="d-flex align-items-center gap-2 mb-2"><span class="step-num">4</span><h3 class="h6 mb-0">Collect</h3></div>
+      <p class="mb-0 small text-muted">We let you know when your order is ready. Items are handed over once the balance is paid.</p>
     </div></div></div>
   </div>
 </section>
 
 {% if site.address or site.hours_lines or site.phone or site.whatsapp or site.email %}
 <section class="mb-4">
-  <h2 class="h4 mb-3">Visit us</h2>
+  <h2 class="h3 mb-3">Visit us</h2>
   {% include "website/includes/visit.html" %}
 </section>
 {% endif %}

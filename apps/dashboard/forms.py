@@ -66,8 +66,11 @@ class NewOrderForm(forms.Form):
 class ItemForm(forms.Form):
     """One order line. There is deliberately no price field: the server uses the catalog price."""
 
-    service = ServiceChoiceField(queryset=active_services(), required=False)
-    quantity = forms.IntegerField(min_value=1, required=False)
+    service = ServiceChoiceField(queryset=active_services(), required=False, empty_label="Choose a service",
+                                 widget=forms.Select(attrs={"aria-label": "Service"}))
+    quantity = forms.IntegerField(min_value=1, required=False,
+                                  widget=forms.NumberInput(attrs={"placeholder": "Qty", "aria-label": "Quantity",
+                                                                  "inputmode": "numeric"}))
     description = forms.CharField(max_length=200, required=False, label="Notes",
                                   widget=forms.TextInput(attrs={"placeholder": "e.g. colour, stains"}))
 
@@ -162,10 +165,16 @@ METHOD_CHOICES = [("", "How was it paid?")] + [(m.value, m.label) for m in Trans
 
 
 class PaymentForm(forms.Form):
-    amount = forms.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0.01"), label="Amount (₦)")
-    method = forms.ChoiceField(choices=METHOD_CHOICES)
+    # Shown in one row without labels, so each box carries a hint and a screen-reader label.
+    amount = forms.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0.01"), label="Amount (₦)",
+                                widget=forms.NumberInput(attrs={"placeholder": "Amount (₦)", "aria-label": "Amount (₦)",
+                                                                "step": "0.01", "inputmode": "decimal"}))
+    method = forms.ChoiceField(choices=METHOD_CHOICES,
+                               widget=forms.Select(attrs={"aria-label": "How it was paid"}))
     reference = forms.CharField(max_length=100, required=False, label="Reference (optional)",
-                                help_text="Bank transfer or POS slip reference")
+                                help_text="Bank transfer or POS slip reference",
+                                widget=forms.TextInput(attrs={"placeholder": "Reference (optional)",
+                                                              "aria-label": "Transfer or POS reference (optional)"}))
 
 
 class RefundForm(forms.Form):
