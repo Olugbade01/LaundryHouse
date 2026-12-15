@@ -3,27 +3,28 @@
 {% block meta_description %}Learn more about {{ BUSINESS_NAME }} — professional laundry service{% endblock %}
 {% block content %}
 
+{# ------------------------------------------------------------------ BANNER #}
 <div class="page-banner mb-0">
-  <div class="row align-items-center g-3" style="position:relative;z-index:1">
-    <div class="col-12 col-md-7">
-      <h1>About {{ BUSINESS_NAME }}</h1>
-      {% if site.tagline %}<p>{{ site.tagline }}</p>{% else %}<p>Professional laundry you can track and trust.</p>{% endif %}
-    </div>
-    <div class="col-12 col-md-5 d-none d-md-block text-end">
-      <img src="{% static 'img/photos/collected_clothes.jpg' %}" alt="Freshly collected clothes" style="border-radius:.85rem;max-height:200px;object-fit:cover;width:100%;box-shadow:0 8px 32px rgba(0,0,0,.3)">
-    </div>
+  <div style="position:relative;z-index:1">
+    <h1>About {{ BUSINESS_NAME }}</h1>
+    {% if site.tagline %}<p>{{ site.tagline }}</p>{% else %}<p>Professional laundry you can track and trust.</p>{% endif %}
   </div>
 </div>
 
-{# About text #}
+{# ------------------------------------------------------------------ HERO PHOTO + ABOUT TEXT #}
 <section class="section-band band-white">
   <div class="container">
     <div class="row g-4 align-items-center">
-      <div class="col-12 col-md-6">
+      <div class="col-12 col-md-6 order-md-2">
+        <img src="{% static 'img/photos/collected_clothes.jpg' %}"
+             alt="Freshly collected clothes at {{ BUSINESS_NAME }}"
+             style="width:100%;border-radius:1.1rem;object-fit:cover;height:360px;box-shadow:0 8px 32px rgba(16,40,64,.15);">
+      </div>
+      <div class="col-12 col-md-6 order-md-1">
         {% if site.about %}
           <p class="fs-5 mb-3">{{ site.about|linebreaksbr }}</p>
         {% else %}
-          <p class="fs-5 mb-3">We are a professional laundry service dedicated to quality, transparency and convenience. Every item is treated with care, and every transaction is receipted.</p>
+          <p class="fs-5 mb-3">We are a professional laundry service dedicated to quality, transparency and convenience. Every item is treated with care, and every transaction is fully receipted.</p>
         {% endif %}
         <div class="d-flex flex-wrap gap-2">
           {% if site.show_prices %}
@@ -35,19 +36,16 @@
           {% endif %}
         </div>
       </div>
-      <div class="col-12 col-md-6">
-        <img src="{% static 'img/photos/spread_duvet.jpg' %}" alt="Clean laundry" class="feature-photo">
-      </div>
     </div>
   </div>
 </section>
 
-{# Why choose us #}
+{# ------------------------------------------------------------------ WHY CHOOSE US #}
 <section class="section-band band-soft">
   <div class="container">
     <div class="text-center mb-4">
       <h2 class="mb-1">Why choose us</h2>
-      <p class="text-muted">We built everything around trust and transparency.</p>
+      <p class="text-muted">Built on transparency, so you always know what's happening with your clothes.</p>
     </div>
     <div class="row g-3">
       <div class="col-12 col-md-4">
@@ -75,12 +73,44 @@
   </div>
 </section>
 
-{# How it works #}
+{# ------------------------------------------------------------------ MACHINES PHOTO + TEXT #}
 <section class="section-band band-white">
+  <div class="container">
+    <div class="row g-4 align-items-center">
+      <div class="col-12 col-md-6">
+        <img src="{% static 'img/photos/washing_machines.jpg' %}"
+             alt="Industrial washing machines"
+             style="width:100%;border-radius:1.1rem;object-fit:cover;height:340px;box-shadow:0 8px 32px rgba(16,40,64,.12);">
+      </div>
+      <div class="col-12 col-md-6">
+        <span class="badge mb-2" style="background:var(--lh-blue-soft);color:var(--lh-blue);font-size:.82rem;">Our equipment</span>
+        <h2 class="mb-3">Industrial-grade machines for every load</h2>
+        <p class="text-muted mb-3">From everyday shirts to heavy duvets and bedding, our machines handle it all. Clothes come back clean, fresh-smelling, and ready to wear.</p>
+        <ul class="list-unstyled mb-0">
+          <li class="mb-2 d-flex gap-2 align-items-start">
+            <span class="stat-icon teal" style="width:1.8rem;height:1.8rem;border-radius:.5rem;flex-shrink:0">{% icon "check" 16 %}</span>
+            <span>Separate washes for lights and darks</span>
+          </li>
+          <li class="mb-2 d-flex gap-2 align-items-start">
+            <span class="stat-icon teal" style="width:1.8rem;height:1.8rem;border-radius:.5rem;flex-shrink:0">{% icon "check" 16 %}</span>
+            <span>Proper care for delicate fabrics</span>
+          </li>
+          <li class="d-flex gap-2 align-items-start">
+            <span class="stat-icon teal" style="width:1.8rem;height:1.8rem;border-radius:.5rem;flex-shrink:0">{% icon "check" 16 %}</span>
+            <span>Quick turnaround without cutting corners</span>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+{# ------------------------------------------------------------------ HOW IT WORKS #}
+<section class="section-band band-soft">
   <div class="container">
     <div class="text-center mb-4">
       <h2 class="mb-1">How it works</h2>
-      <p class="text-muted">Four simple steps.</p>
+      <p class="text-muted">Four simple steps from drop-off to collection.</p>
     </div>
     <div class="row g-3">
       <div class="col-12 col-sm-6"><div class="card h-100 card-accent-blue"><div class="card-body">
@@ -103,12 +133,36 @@
   </div>
 </section>
 
-{# Contact sidebar #}
+{# ------------------------------------------------------------------ BEDDING PHOTO #}
+<section class="section-band band-white">
+  <div class="container">
+    <div class="row g-4 align-items-center">
+      <div class="col-12 col-md-6 order-md-2">
+        <img src="{% static 'img/photos/spread_duvet_pillow.jpg' %}"
+             alt="Clean duvet and pillow"
+             style="width:100%;border-radius:1.1rem;object-fit:cover;height:340px;object-position:center top;box-shadow:0 8px 32px rgba(16,40,64,.12);">
+      </div>
+      <div class="col-12 col-md-6 order-md-1">
+        <span class="badge mb-2" style="background:var(--lh-sun-soft);color:#8a5a00;font-size:.82rem;">Bedding</span>
+        <h2 class="mb-3">Duvets, pillows &amp; bedding</h2>
+        <p class="text-muted mb-3">Bulky bedding that won't fit in a home machine is no problem for us. We wash and return it fresh, hygienic, and properly dried.</p>
+        {% if site.show_prices %}
+          <a class="btn btn-primary" href="{% url 'prices' %}">{% icon "tag" 18 %}View our prices</a>
+        {% else %}
+          <a class="btn btn-outline-primary" href="{% url 'contact' %}">{% icon "phone" 18 %}Contact us</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+
+{# ------------------------------------------------------------------ CONTACT #}
 {% if site.address or site.hours_lines or site.phone or site.whatsapp or site.email %}
 <section class="section-band band-soft">
   <div class="container">
     <div class="text-center mb-4">
       <h2 class="mb-1">Get in touch</h2>
+      <p class="text-muted">We'd love to hear from you.</p>
     </div>
     {% include "website/includes/visit.html" %}
   </div>
