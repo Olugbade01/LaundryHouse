@@ -1,49 +1,88 @@
-{% extends "base.html" %}{% load core_tags %}
+{% extends "base.html" %}{% load static core_tags %}
 {% block title %}About us | {{ block.super }}{% endblock %}
 {% block meta_description %}Learn more about {{ BUSINESS_NAME }} — professional laundry service{% endblock %}
 {% block content %}
 
-<div class="page-banner mb-4">
-  <h1>About {{ BUSINESS_NAME }}</h1>
-  {% if site.tagline %}<p>{{ site.tagline }}</p>{% else %}<p>Professional laundry you can track and trust.</p>{% endif %}
+<div class="page-banner mb-0">
+  <div class="row align-items-center g-3" style="position:relative;z-index:1">
+    <div class="col-12 col-md-7">
+      <h1>About {{ BUSINESS_NAME }}</h1>
+      {% if site.tagline %}<p>{{ site.tagline }}</p>{% else %}<p>Professional laundry you can track and trust.</p>{% endif %}
+    </div>
+    <div class="col-12 col-md-5 d-none d-md-block text-end">
+      <img src="{% static 'img/photos/collected_clothes.jpg' %}" alt="Freshly collected clothes" style="border-radius:.85rem;max-height:200px;object-fit:cover;width:100%;box-shadow:0 8px 32px rgba(0,0,0,.3)">
+    </div>
+  </div>
 </div>
 
-<div class="row g-4">
-  <div class="col-12 col-md-7">
+{# About text #}
+<section class="section-band band-white">
+  <div class="container">
+    <div class="row g-4 align-items-center">
+      <div class="col-12 col-md-6">
+        {% if site.about %}
+          <p class="fs-5 mb-3">{{ site.about|linebreaksbr }}</p>
+        {% else %}
+          <p class="fs-5 mb-3">We are a professional laundry service dedicated to quality, transparency and convenience. Every item is treated with care, and every transaction is receipted.</p>
+        {% endif %}
+        <div class="d-flex flex-wrap gap-2">
+          {% if site.show_prices %}
+            <a class="btn btn-primary" href="{% url 'prices' %}">{% icon "tag" 18 %}See our prices</a>
+          {% endif %}
+          <a class="btn btn-outline-primary" href="{% url 'contact' %}">{% icon "pin" 18 %}Find us</a>
+          {% if not user.is_authenticated %}
+            <a class="btn btn-outline-secondary" href="{% url 'register' %}">{% icon "user" 18 %}Create an account</a>
+          {% endif %}
+        </div>
+      </div>
+      <div class="col-12 col-md-6">
+        <img src="{% static 'img/photos/spread_duvet.jpg' %}" alt="Clean laundry" class="feature-photo">
+      </div>
+    </div>
+  </div>
+</section>
 
-    {% if site.about %}
-      <p class="fs-5 mb-4">{{ site.about|linebreaksbr }}</p>
-    {% else %}
-      <p class="text-muted mb-4">We're a professional laundry service committed to quality, transparency and convenience. More details coming soon.</p>
-    {% endif %}
-
-    <h2 class="h5 mb-3">Why choose us</h2>
-    <div class="row g-3 mb-4">
-      <div class="col-12 col-sm-4">
-        <div class="card h-100"><div class="card-body text-center px-3 py-4">
+{# Why choose us #}
+<section class="section-band band-soft">
+  <div class="container">
+    <div class="text-center mb-4">
+      <h2 class="mb-1">Why choose us</h2>
+      <p class="text-muted">We built everything around trust and transparency.</p>
+    </div>
+    <div class="row g-3">
+      <div class="col-12 col-md-4">
+        <div class="card h-100 text-center"><div class="card-body px-3 py-4">
           <div class="trust-icon blue mx-auto">{% icon "receipt" 22 %}</div>
-          <h3 class="h6 mb-1">Receipts always</h3>
-          <p class="small text-muted mb-0">Every payment gets a numbered receipt. No disputes.</p>
+          <h3 class="h6 mb-1">Every payment receipted</h3>
+          <p class="small text-muted mb-0">Every naira you pay gets a numbered receipt. No disputes, no guesswork.</p>
         </div></div>
       </div>
-      <div class="col-12 col-sm-4">
-        <div class="card h-100"><div class="card-body text-center px-3 py-4">
+      <div class="col-12 col-md-4">
+        <div class="card h-100 text-center"><div class="card-body px-3 py-4">
           <div class="trust-icon teal mx-auto">{% icon "search" 22 %}</div>
-          <h3 class="h6 mb-1">Track online</h3>
-          <p class="small text-muted mb-0">Know your order status from anywhere, anytime.</p>
+          <h3 class="h6 mb-1">Track from anywhere</h3>
+          <p class="small text-muted mb-0">Know your order status from anywhere, any time, without calling the shop.</p>
         </div></div>
       </div>
-      <div class="col-12 col-sm-4">
-        <div class="card h-100"><div class="card-body text-center px-3 py-4">
+      <div class="col-12 col-md-4">
+        <div class="card h-100 text-center"><div class="card-body px-3 py-4">
           <div class="trust-icon sun mx-auto">{% icon "bell" 22 %}</div>
           <h3 class="h6 mb-1">We notify you</h3>
-          <p class="small text-muted mb-0">Get notified the moment your order is ready.</p>
+          <p class="small text-muted mb-0">Get notified the moment your order is ready for collection.</p>
         </div></div>
       </div>
     </div>
+  </div>
+</section>
 
-    <h2 class="h5 mb-3">How it works</h2>
-    <div class="row g-3 mb-4">
+{# How it works #}
+<section class="section-band band-white">
+  <div class="container">
+    <div class="text-center mb-4">
+      <h2 class="mb-1">How it works</h2>
+      <p class="text-muted">Four simple steps.</p>
+    </div>
+    <div class="row g-3">
       <div class="col-12 col-sm-6"><div class="card h-100 card-accent-blue"><div class="card-body">
         <div class="d-flex align-items-center gap-2 mb-2"><span class="step-num">1</span><h3 class="h6 mb-0">Drop off</h3></div>
         <p class="mb-0 small text-muted">We count your clothes and give you a drop-off ticket with your order number.</p>
@@ -54,33 +93,26 @@
       </div></div></div>
       <div class="col-12 col-sm-6"><div class="card h-100 card-accent-blue"><div class="card-body">
         <div class="d-flex align-items-center gap-2 mb-2"><span class="step-num">3</span><h3 class="h6 mb-0">Pay</h3></div>
-        <p class="mb-0 small text-muted">Pay by cash, bank transfer or POS, in full or in parts.</p>
+        <p class="mb-0 small text-muted">Pay by cash, POS or bank transfer. A receipt is issued every time.</p>
       </div></div></div>
       <div class="col-12 col-sm-6"><div class="card h-100 card-accent-blue"><div class="card-body">
         <div class="d-flex align-items-center gap-2 mb-2"><span class="step-num">4</span><h3 class="h6 mb-0">Collect</h3></div>
         <p class="mb-0 small text-muted">We notify you when ready. Items handed over once balance is paid.</p>
       </div></div></div>
     </div>
+  </div>
+</section>
 
-    <div class="d-flex flex-wrap gap-2">
-      {% if site.show_prices %}
-        <a class="btn btn-primary" href="{% url 'prices' %}">{% icon "tag" 18 %}See our prices</a>
-      {% endif %}
-      <a class="btn btn-outline-primary" href="{% url 'contact' %}">{% icon "pin" 18 %}Find us</a>
-      {% if not user.is_authenticated %}
-        <a class="btn btn-outline-secondary" href="{% url 'register' %}">{% icon "user" 18 %}Create an account</a>
-      {% endif %}
+{# Contact sidebar #}
+{% if site.address or site.hours_lines or site.phone or site.whatsapp or site.email %}
+<section class="section-band band-soft">
+  <div class="container">
+    <div class="text-center mb-4">
+      <h2 class="mb-1">Get in touch</h2>
     </div>
+    {% include "website/includes/visit.html" %}
   </div>
-
-  <div class="col-12 col-md-5">
-    {% if site.address or site.hours_lines or site.phone or site.whatsapp or site.email %}
-      <div class="card"><div class="card-body">
-        <h2 class="h6 text-muted mb-3">Get in touch</h2>
-        {% include "website/includes/visit.html" %}
-      </div></div>
-    {% endif %}
-  </div>
-</div>
+</section>
+{% endif %}
 
 {% endblock %}
