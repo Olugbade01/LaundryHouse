@@ -341,7 +341,7 @@ a.card:hover, .card-hover:hover { transform: translateY(-3px); box-shadow: var(-
 .site-footer a:hover { color: var(--lh-blue); }
 
 /* Auth pages */
-.auth-mark { display: block; width: 52px; height: 52px; margin: 0 auto .75rem; }
+.auth-mark { display: block; height: 48px; width: auto; margin: 0 auto .75rem; border-radius: .5rem; }
 
 /* Print */
 @media print {

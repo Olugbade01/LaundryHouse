@@ -26,8 +26,8 @@
   <nav class="navbar {% if is_shop_staff %}navbar-expand-xl{% else %}navbar-expand-lg{% endif %} site-nav sticky-top d-print-none" aria-label="Main menu">
     <div class="container">
       <a class="navbar-brand" href="{% if is_shop_staff %}{% url 'dashboard:home' %}{% else %}{% url 'home' %}{% endif %}">
-        <img src="{% static 'img/logo.svg' %}" alt="">
-        <span>{{ BUSINESS_NAME }}{% if is_shop_staff %}<span class="brand-sub">Dashboard</span>{% endif %}</span>
+        <img src="{% static 'img/photos/logo-photo.jpg' %}" alt="{{ BUSINESS_NAME }}" style="height:36px;width:auto;border-radius:.35rem;">
+        {% if is_shop_staff %}<span class="brand-sub">Dashboard</span>{% endif %}
       </a>
       <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
               aria-controls="mainNav" aria-expanded="false" aria-label="Menu">
@@ -89,9 +89,8 @@
     <div class="container">
       <div class="row g-3 align-items-start">
         <div class="col-12 col-md-5 d-flex gap-2 align-items-center">
-          <img src="{% static 'img/logo.svg' %}" alt="" width="32" height="32">
+          <img src="{% static 'img/photos/logo-photo.jpg' %}" alt="{{ BUSINESS_NAME }}" style="height:40px;width:auto;border-radius:.4rem;">
           <div>
-            <div class="fw-bold text-body">{{ BUSINESS_NAME }}</div>
             {% if site.tagline %}<div class="small">{{ site.tagline }}</div>{% endif %}
           </div>
         </div>
