@@ -70,6 +70,8 @@ class User(AbstractBaseUser, PermissionsMixin):
             ("approve_guest_link", "Can approve phone-only guest order links"),
             ("close_order", "Can close orders as Delivered/Collected"),
             ("import_records", "Can import old records"),
+            ("give_discount", "Can give discounts"),
+            ("manage_staff", "Can create and deactivate staff accounts"),
         ]
 
     def __str__(self):

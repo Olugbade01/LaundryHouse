@@ -6,7 +6,7 @@ from django.db import connection
 from django.test import TransactionTestCase
 
 from apps.core.models import Counter
-from apps.core.testing.factories import make_order, make_service, make_staff
+from apps.core.testing.factories import make_order, make_price, make_staff
 from apps.finance import services as finance
 from apps.finance.models import Transaction
 
@@ -21,7 +21,7 @@ class SimultaneousPaymentTests(TransactionTestCase):
         for name in ["order", "receipt"]:
             Counter.objects.get_or_create(name=name)
         self.staff = make_staff()
-        self.order = make_order(self.staff, items=[(make_service("Shirt", "500"), 2)])  # ₦1,000
+        self.order = make_order(self.staff, items=[(make_price("Shirt", "500"), 2)])  # ₦1,000
 
     def test_two_full_payments_at_once_cannot_overpay(self):
         results = []

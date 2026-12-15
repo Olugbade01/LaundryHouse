@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from apps.accounts import linking
 from apps.accounts.models import GuestLinkRequest
-from apps.core.testing.factories import make_order, make_owner, make_service, make_staff, make_user
+from apps.core.testing.factories import make_order, make_owner, make_price, make_staff, make_user
 from apps.dashboard import queries
 from apps.finance.services import record_payment
 from apps.orders.models import Order
@@ -28,7 +28,7 @@ class Setup(TestCase):
     def setUp(self):
         self.staff = make_staff()
         self.owner = make_owner()
-        self.shirt = make_service("Shirt", "500")
+        self.shirt = make_price("Shirt", "500")
         self.account = make_user("bola@example.com", name="Bola Ade")
         self.a = make_order(self.staff, items=[(self.shirt, 2)], customer_name="Ada Obi")
         record_payment(self.staff, self.a, amount=Decimal("400"), method="cash")

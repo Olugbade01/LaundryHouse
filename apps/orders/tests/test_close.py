@@ -7,7 +7,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from apps.audit.models import AuditLog
-from apps.core.testing.factories import make_order, make_owner, make_service, make_staff
+from apps.core.testing.factories import make_order, make_owner, make_price, make_staff
 from apps.finance.services import issue_refund, record_payment, reverse_transaction
 from apps.orders import services
 from apps.orders.models import Order
@@ -19,7 +19,7 @@ class CloseTests(TestCase):
     def setUp(self):
         self.staff = make_staff()
         self.owner = make_owner()
-        self.order = make_order(self.staff, items=[(make_service("Shirt", "500"), 2)])  # ₦1,000
+        self.order = make_order(self.staff, items=[(make_price("Shirt", "500"), 2)])  # ₦1,000
         self.item = self.order.items.get()
 
     def pay_and_collect(self):
@@ -55,7 +55,7 @@ class CloseTests(TestCase):
             "refund": lambda: issue_refund(self.owner, self.order, amount=Decimal("1"), method="cash", reason="x"),
             "reversal": lambda: reverse_transaction(self.owner, self.receipt.transaction, reason="x"),
             "status": lambda: services.change_status(self.owner, self.order, S.PROCESSING),
-            "add item": lambda: services.add_item(self.owner, self.order, service_id=self.item.service_id, quantity=1),
+            "add item": lambda: services.add_item(self.owner, self.order, price_id=self.item.service_id, quantity=1),
             "edit item": lambda: services.update_item(self.owner, self.item, quantity=3, description=""),
             "cancel": lambda: services.cancel_order(self.owner, self.order, "x"),
             "close again": lambda: services.close_order(self.owner, self.order),

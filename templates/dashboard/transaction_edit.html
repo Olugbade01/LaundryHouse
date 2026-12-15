@@ -1,0 +1,34 @@
+{% extends "base.html" %}{% load core_tags %}
+{% block title %}Edit transaction | {{ block.super }}{% endblock %}
+{% block content %}
+<div class="form-narrow">
+  <h1 class="h4 mb-1">Edit transaction</h1>
+  <p class="text-muted small mb-3">
+    Order <a href="{% url 'dashboard:order_detail' order.order_number %}">{{ order.order_number }}</a>
+    · {{ txn.get_kind_display }} · {{ txn.amount|naira }} · {{ txn.recorded_at|date:"j M Y, H:i" }}
+  </p>
+
+  {% if txn.is_reversed %}
+    <div class="alert alert-warning">
+      This transaction has been reversed and can no longer be edited.
+    </div>
+  {% elif txn.kind == "reversal" %}
+    <div class="alert alert-warning">
+      Reversal entries cannot be edited. To correct the original amount, reverse it and record a new transaction.
+    </div>
+  {% else %}
+    <p class="small text-muted">
+      Only the reference and reason can be changed here.
+      To correct the amount or method, use <strong>Reverse</strong> on the order page and record a new transaction.
+    </p>
+    <form method="post">
+      {% csrf_token %}
+      {% include "includes/form_fields.html" %}
+      <div class="d-flex gap-2 mt-3">
+        <button class="btn btn-primary" type="submit">Save changes</button>
+        <a class="btn btn-outline-secondary" href="{% url 'dashboard:order_detail' order.order_number %}">Cancel</a>
+      </div>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}

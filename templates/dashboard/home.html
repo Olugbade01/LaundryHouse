@@ -78,6 +78,23 @@
 </div>
 {% endif %}
 
+{% if storage_due %}
+<h2 class="section-title d-flex align-items-center gap-2">{% icon "alert" %}Storage time ending</h2>
+<p class="small text-muted">Finished orders are kept for 3 months from the day they were ready. After that a fresh service at the full charge is needed. Remind these customers to collect.</p>
+<div class="list-group mb-4">
+  {% for order in storage_due %}
+    <a class="list-group-item list-group-item-action" href="{% url 'dashboard:order_detail' order.order_number %}">
+      <div class="d-flex justify-content-between">
+        <strong>{{ order.order_number }}</strong>
+        {% if order.storage.overdue %}<span class="badge text-bg-danger">Past due {{ order.storage.due_at|date:"j M Y" }}</span>
+        {% else %}<span class="badge text-bg-warning">Due {{ order.storage.due_at|date:"j M Y" }} ({{ order.storage.days_left }} day{{ order.storage.days_left|pluralize }})</span>{% endif %}
+      </div>
+      <div class="small text-muted">{{ order.customer_name }} · {{ order.customer_phone|phone_display }} · {{ order.items_undelivered }} item{{ order.items_undelivered|pluralize }} here · ready since {{ order.storage.ready_at|date:"j M Y" }}</div>
+    </a>
+  {% endfor %}
+</div>
+{% endif %}
+
 {% if ready_to_close %}
 <h2 class="section-title d-flex align-items-center gap-2">{% icon "check" %}Handed over and paid, waiting for the owner to close</h2>
 {% include "dashboard/includes/order_rows.html" with orders=ready_to_close empty="" %}

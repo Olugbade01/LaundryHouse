@@ -4,7 +4,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 
 from apps.accounts.models import normalize_email
-from apps.catalog.models import Service
+from apps.catalog.models import ItemType, Price, Service, ShopSettings
 from apps.core.models import Branch
 from apps.core.money import format_naira
 from apps.core.phones import normalize_phone
@@ -12,13 +12,23 @@ from apps.finance.models import Transaction
 from apps.orders.models import Order
 
 
-class ServiceChoiceField(forms.ModelChoiceField):
-    def label_from_instance(self, service):
-        return f"{service.name} ({format_naira(service.current_price)})"
+def price_choices(prices, empty_label="Choose item and service", show_price=True):
+    """Choices grouped by item type, e.g. Shirt: "Dry cleaning (₦800.00)"."""
+    groups = {}
+    for price in prices.select_related("item_type", "service"):
+        label = price.service.name
+        if show_price:
+            label += f" ({format_naira(price.current_price)})"
+        if not price.is_active or not price.item_type.is_active or not price.service.is_active:
+            label += " (no longer offered)"
+        groups.setdefault(price.item_type.name, []).append((price.pk, label))
+    return [("", empty_label)] + list(groups.items())
 
 
-def active_services():
-    return Service.objects.filter(is_active=True)
+def price_field(**kwargs):
+    """Picks a Price row by id. Only the id is posted; the amount always comes from the database."""
+    return forms.TypedChoiceField(coerce=int, empty_value=None, required=False,
+                                  widget=forms.Select(attrs={"aria-label": "Item and service"}), **kwargs)
 
 
 class NewOrderForm(forms.Form):
@@ -64,10 +74,9 @@ class NewOrderForm(forms.Form):
 
 
 class ItemForm(forms.Form):
-    """One order line. There is deliberately no price field: the server uses the catalog price."""
+    """One order line. There is deliberately no amount field: the server uses the price list."""
 
-    service = ServiceChoiceField(queryset=active_services(), required=False, empty_label="Choose a service",
-                                 widget=forms.Select(attrs={"aria-label": "Service"}))
+    price = price_field()
     quantity = forms.IntegerField(min_value=1, required=False,
                                   widget=forms.NumberInput(attrs={"placeholder": "Qty", "aria-label": "Quantity",
                                                                   "inputmode": "numeric"}))
@@ -76,14 +85,14 @@ class ItemForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["service"].queryset = active_services()
+        self.fields["price"].choices = price_choices(Price.objects.available())
 
     def clean(self):
         data = super().clean()
-        if data.get("service") and not data.get("quantity"):
+        if data.get("price") and not data.get("quantity"):
             self.add_error("quantity", "Enter how many.")
-        if data.get("quantity") and not data.get("service"):
-            self.add_error("service", "Choose a service.")
+        if data.get("quantity") and not data.get("price"):
+            self.add_error("price", "Choose an item and service.")
         return data
 
 
@@ -93,13 +102,63 @@ ItemFormSet = forms.formset_factory(ItemForm, extra=4)
 class AddItemForm(ItemForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["service"].required = True
+        self.fields["price"].required = True
         self.fields["quantity"].required = True
 
 
 class EditItemForm(forms.Form):
     quantity = forms.IntegerField(min_value=1)
     description = forms.CharField(max_length=200, required=False, label="Notes")
+
+
+def _fee_field(label):
+    return forms.DecimalField(max_digits=12, decimal_places=2, min_value=0, required=False, label=label,
+                              widget=forms.NumberInput(attrs={"step": "0.01", "inputmode": "decimal",
+                                                              "placeholder": "0.00"}))
+
+
+class FeesForm(forms.Form):
+    """Pickup and delivery are charged separately. Leave empty (or 0) for none."""
+
+    pickup_fee = _fee_field("Pickup charge (₦)")
+    delivery_fee = _fee_field("Delivery charge (₦)")
+
+    def clean(self):
+        data = super().clean()
+        for name in ("pickup_fee", "delivery_fee"):
+            data[name] = data.get(name) or Decimal("0.00")
+        return data
+
+
+class NewOrderChargesForm(FeesForm):
+    express = forms.BooleanField(required=False)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        percent = ShopSettings.load().express_percent
+        if percent > 0:
+            self.fields["express"].label = f"Express service (+{percent.normalize():f}% on the items)"
+        else:
+            del self.fields["express"]  # the owner hasn't set an express charge yet
+
+
+class DiscountForm(forms.Form):
+    AMOUNT, PERCENT = "amount", "percent"
+    kind = forms.ChoiceField(choices=[(AMOUNT, "Amount (₦)"), (PERCENT, "Percentage (%)")], label="Discount as")
+    value = forms.DecimalField(max_digits=12, decimal_places=2, min_value=0, label="Amount or percentage",
+                               widget=forms.NumberInput(attrs={"step": "0.01", "inputmode": "decimal"}))
+    reason = forms.CharField(max_length=300, widget=forms.Textarea(attrs={"rows": 2}),
+                             help_text="Kept in the records. Customers don't see it.")
+
+    def service_kwargs(self):
+        data = self.cleaned_data
+        if data["kind"] == self.PERCENT:
+            return {"amount": 0, "percent": data["value"], "reason": data["reason"]}
+        return {"amount": data["value"], "percent": 0, "reason": data["reason"]}
+
+
+class RemoveDiscountForm(forms.Form):
+    reason = forms.CharField(max_length=300, label="Reason for removing it")
 
 
 class StatusForm(forms.Form):
@@ -111,21 +170,41 @@ class CancelForm(forms.Form):
     reason = forms.CharField(max_length=300, widget=forms.Textarea(attrs={"rows": 2}))
 
 
-class ServiceForm(forms.Form):
+# ---------- Price list (owner) ----------
+
+class NameForm(forms.Form):
+    """Adding an item type or a service."""
+
     name = forms.CharField(max_length=100)
-    category = forms.CharField(max_length=50, required=False)
-    price = forms.DecimalField(max_digits=12, decimal_places=2, min_value=0, label="Price (₦)")
 
 
-class ServiceDetailsForm(forms.Form):
+class NameEditForm(forms.Form):
     name = forms.CharField(max_length=100)
-    category = forms.CharField(max_length=50, required=False)
     is_active = forms.BooleanField(required=False, label="Available for new orders")
+
+
+class PriceAddForm(forms.Form):
+    item_type = forms.ModelChoiceField(queryset=ItemType.objects.all(), empty_label="Item type")
+    service = forms.ModelChoiceField(queryset=Service.objects.all(), empty_label="Service")
+    price = forms.DecimalField(max_digits=12, decimal_places=2, min_value=0, label="Price (₦)",
+                               widget=forms.NumberInput(attrs={"step": "0.01", "inputmode": "decimal",
+                                                               "placeholder": "Price (₦)"}))
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["item_type"].queryset = ItemType.objects.filter(is_active=True)
+        self.fields["service"].queryset = Service.objects.filter(is_active=True)
 
 
 class PriceChangeForm(forms.Form):
     new_price = forms.DecimalField(max_digits=12, decimal_places=2, min_value=0, label="New price (₦)")
     reason = forms.CharField(max_length=200)
+
+
+class ExpressForm(forms.Form):
+    express_percent = forms.DecimalField(max_digits=5, decimal_places=2, min_value=0, max_value=500,
+                                         label="Express charge (%)",
+                                         help_text="Added on top of the items for express orders. 0 = no express.")
 
 
 class OrderFilterForm(forms.Form):
@@ -202,7 +281,7 @@ class CollectForm(forms.Form):
         for item in self.items:
             self.fields[f"qty_{item.pk}"] = forms.IntegerField(
                 min_value=0, max_value=item.remaining, initial=item.remaining, required=False,
-                label=f"{item.service.name}{f' ({item.description})' if item.description else ''}",
+                label=f"{item.name}{f' ({item.description})' if item.description else ''}",
                 help_text=f"{item.remaining} of {item.quantity} still here")
 
     def item_fields(self):
@@ -219,3 +298,39 @@ class ApprovalForm(forms.Form):
 
 class CloseOrderForm(forms.Form):
     note = forms.CharField(max_length=300, required=False, label="Note (optional)")
+
+
+# ---------- Owner: staff management ----------
+
+class CreateStaffForm(forms.Form):
+    full_name = forms.CharField(max_length=150, label="Full name")
+    email = forms.EmailField()
+    phone = forms.CharField(max_length=30, required=False, label="Phone number (optional)")
+
+    def clean_email(self):
+        from apps.accounts.models import normalize_email
+        return normalize_email(self.cleaned_data["email"])
+
+    def clean_phone(self):
+        from apps.core.phones import normalize_phone
+        phone = self.cleaned_data.get("phone", "").strip()
+        if not phone:
+            return ""
+        try:
+            return normalize_phone(phone)
+        except ValueError as exc:
+            raise forms.ValidationError(str(exc)) from exc
+
+
+# ---------- Owner: edit transaction reference / reason ----------
+
+class EditTransactionForm(forms.Form):
+    reference = forms.CharField(
+        max_length=100, required=False, label="Reference",
+        help_text="Bank transfer or POS slip reference",
+        widget=forms.TextInput(attrs={"placeholder": "Reference (optional)"}),
+    )
+    reason = forms.CharField(
+        max_length=300, required=False, label="Reason / note",
+        widget=forms.Textarea(attrs={"rows": 2}),
+    )

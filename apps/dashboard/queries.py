@@ -9,6 +9,7 @@ from apps.accounts.models import GuestLinkRequest
 from apps.notifications.models import Notification
 from apps.core.phones import normalize_phone
 from apps.orders.models import Order
+from apps.orders.storage import storage_status, with_ready_at
 
 S = Order.Status
 
@@ -102,3 +103,28 @@ def whatsapp_to_send():
     """Guest messages not yet sent on WhatsApp (guests get no email or in-app message)."""
     return (Notification.objects.filter(user__isnull=True, whatsapp_sent_at__isnull=True)
             .exclude(order__customer_whatsapp="").select_related("order").order_by("created_at", "id"))
+
+
+def _waiting_in_shop():
+    """Finished orders with items still in the shop."""
+    return with_ready_at(live_orders().filter(status=S.READY).with_balance().with_item_counts()
+                         .filter(items_undelivered__gt=0))
+
+
+def storage_due():
+    """
+    Finished orders whose 3-month storage time ends within a week, or has already ended.
+    Soonest first. Each order gets a `storage` dict (see orders/storage.py).
+    """
+    due = []
+    for order in _waiting_in_shop().exclude(ready_at=None).select_related("customer"):
+        order.storage = storage_status(order.ready_at)
+        if order.storage["warn"]:
+            due.append(order)
+    return sorted(due, key=lambda o: o.storage["due_at"])
+
+
+def storage_info(order):
+    """The storage dict for one order, or None if it isn't finished and waiting for collection."""
+    found = _waiting_in_shop().filter(pk=order.pk).exclude(ready_at=None).values_list("ready_at", flat=True).first()
+    return storage_status(found) if found else None

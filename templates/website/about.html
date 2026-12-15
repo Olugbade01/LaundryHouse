@@ -1,0 +1,55 @@
+{% extends "base.html" %}{% load core_tags %}
+{% block title %}About us | {{ block.super }}{% endblock %}
+{% block meta_description %}Learn more about {{ BUSINESS_NAME }}{% endblock %}
+{% block content %}
+
+<div class="page-head"><h1 class="h3">About us</h1></div>
+
+<div class="row g-4">
+  <div class="col-12 col-md-7">
+
+    {% if site.about %}
+      <p class="fs-5 mb-4">{{ site.about|linebreaksbr }}</p>
+    {% else %}
+      <p class="text-muted">More information about us is coming soon.</p>
+    {% endif %}
+
+    <h2 class="h5 mb-3">How it works</h2>
+    <div class="row g-3 mb-4">
+      <div class="col-12 col-sm-6"><div class="card h-100"><div class="card-body">
+        <div class="d-flex align-items-center gap-2 mb-2"><span class="step-num">1</span><h3 class="h6 mb-0">Drop off</h3></div>
+        <p class="mb-0 small text-muted">We count your clothes and give you a drop-off ticket with your order number.</p>
+      </div></div></div>
+      <div class="col-12 col-sm-6"><div class="card h-100"><div class="card-body">
+        <div class="d-flex align-items-center gap-2 mb-2"><span class="step-num">2</span><h3 class="h6 mb-0">Track</h3></div>
+        <p class="mb-0 small text-muted">Check progress online with your order number and phone, or create an account to see all your orders.</p>
+      </div></div></div>
+      <div class="col-12 col-sm-6"><div class="card h-100"><div class="card-body">
+        <div class="d-flex align-items-center gap-2 mb-2"><span class="step-num">3</span><h3 class="h6 mb-0">Pay</h3></div>
+        <p class="mb-0 small text-muted">Pay by cash, bank transfer or POS, in full or in parts. You get a receipt every time.</p>
+      </div></div></div>
+      <div class="col-12 col-sm-6"><div class="card h-100"><div class="card-body">
+        <div class="d-flex align-items-center gap-2 mb-2"><span class="step-num">4</span><h3 class="h6 mb-0">Collect</h3></div>
+        <p class="mb-0 small text-muted">We let you know when your order is ready. Items are handed over once the balance is paid.</p>
+      </div></div></div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+      {% if site.show_prices %}
+        <a class="btn btn-primary" href="{% url 'prices' %}">{% icon "tag" 18 %}See our prices</a>
+      {% endif %}
+      <a class="btn btn-outline-primary" href="{% url 'contact' %}">{% icon "pin" 18 %}Find us</a>
+    </div>
+  </div>
+
+  <div class="col-12 col-md-5">
+    {% if site.address or site.hours_lines or site.phone or site.whatsapp or site.email %}
+      <div class="card"><div class="card-body">
+        <h2 class="h6 text-muted mb-3">Get in touch</h2>
+        {% include "website/includes/visit.html" %}
+      </div></div>
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}

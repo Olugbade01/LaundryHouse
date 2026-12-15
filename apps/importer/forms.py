@@ -3,7 +3,8 @@ from decimal import Decimal
 from django import forms
 from django.utils import timezone
 
-from apps.catalog.models import Service
+from apps.catalog.models import Price
+from apps.dashboard.forms import price_choices, price_field
 from apps.core.phones import normalize_phone
 from apps.orders.models import Order
 
@@ -55,15 +56,10 @@ class ImportForm(forms.Form):
         return value
 
 
-class ServiceChoiceField(forms.ModelChoiceField):
-    def label_from_instance(self, service):
-        return service.name if service.is_active else f"{service.name} (no longer offered)"
-
-
 class ImportItemForm(forms.Form):
     """One line from the old record. The price is the OLD price, typed by the owner."""
 
-    service = ServiceChoiceField(queryset=Service.objects.all(), required=False)
+    price = price_field()
     description = forms.CharField(max_length=200, required=False, label="Notes")
     quantity = forms.IntegerField(min_value=1, required=False)
     unit_price = forms.DecimalField(max_digits=12, decimal_places=2, min_value=0, required=False,
@@ -72,13 +68,15 @@ class ImportItemForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["service"].queryset = Service.objects.all()
+        # Every pair, including ones no longer offered (old records may use them). No prices shown:
+        # the old record's price is typed below.
+        self.fields["price"].choices = price_choices(Price.objects.all(), show_price=False)
 
     def clean(self):
         data = super().clean()
-        if not data.get("service"):
+        if not data.get("price"):
             if data.get("quantity") or data.get("unit_price") is not None:
-                self.add_error("service", "Choose a service.")
+                self.add_error("price", "Choose an item and service.")
             return data
         if not data.get("quantity"):
             self.add_error("quantity", "Enter how many.")
@@ -94,8 +92,8 @@ ImportItemFormSet = forms.formset_factory(ImportItemForm, extra=6)
 
 def items_from(formset):
     return [
-        {"service_id": f.cleaned_data["service"].pk, "quantity": f.cleaned_data["quantity"],
+        {"price_id": f.cleaned_data["price"], "quantity": f.cleaned_data["quantity"],
          "unit_price": f.cleaned_data["unit_price"], "description": f.cleaned_data.get("description", ""),
          "collected": f.cleaned_data.get("collected") or 0}
-        for f in formset if f.cleaned_data.get("service")
+        for f in formset if f.cleaned_data.get("price")
     ]

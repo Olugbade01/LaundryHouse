@@ -2,8 +2,8 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.db import models
-from django.db.models import DecimalField, F, OuterRef, Subquery, Sum, Value
-from django.db.models.functions import Coalesce
+from django.db.models import DecimalField, F, OuterRef, Q, Subquery, Sum, Value
+from django.db.models.functions import Coalesce, Round
 from django.utils import timezone
 
 from apps.core.append_only import AppendOnlyModel
@@ -20,15 +20,31 @@ class OrderQuerySet(models.QuerySet):
         return self.filter(customer=user)
 
     def with_total(self):
-        """Adds `total` = sum of quantity x unit price. Calculated, never stored."""
+        """
+        Adds the money breakdown and `total`. Calculated, never stored:
+
+            items_total     = sum of quantity x unit price
+            express_charge  = items_total x express % (rounded to the kobo)
+            discount_total  = discount amount, or (items_total + express_charge) x discount %
+            total           = items_total + express_charge - discount_total + pickup_fee + delivery_fee
+        """
         line_totals = (
             OrderItem.objects.filter(order=OuterRef("pk"))
             .values("order")
             .annotate(t=Sum(F("quantity") * F("unit_price"), output_field=MONEY))
             .values("t")
         )
+        hundred = Value(Decimal("100"), output_field=MONEY)
         # A subquery (not a join) so later sums, e.g. payments, don't double count.
-        return self.annotate(total=Coalesce(Subquery(line_totals, output_field=MONEY), Value(Decimal("0.00"))))
+        qs = self.annotate(
+            items_total=Coalesce(Subquery(line_totals, output_field=MONEY), Value(Decimal("0.00")),
+                                 output_field=MONEY))
+        qs = qs.annotate(express_charge=Round(F("items_total") * F("express_percent") / hundred, 2,
+                                              output_field=MONEY))
+        qs = qs.annotate(discount_total=F("discount_amount") + Round(
+            (F("items_total") + F("express_charge")) * F("discount_percent") / hundred, 2, output_field=MONEY))
+        return qs.annotate(total=F("items_total") + F("express_charge") - F("discount_total")
+                           + F("pickup_fee") + F("delivery_fee"))
 
     def with_balance(self):
         """Adds `total`, `net_paid` and `balance` (= total - net paid). Calculated, never stored."""
@@ -85,6 +101,17 @@ class Order(models.Model):
     created_at = models.DateTimeField(default=timezone.now)
     notes = models.TextField(blank=True)
 
+    # Charges and discount. Each is changed only through orders.services (audit-logged).
+    # Pickup and delivery are optional, charged separately, amounts typed by staff.
+    pickup_fee = money_field(default=Decimal("0.00"))
+    delivery_fee = money_field(default=Decimal("0.00"))
+    # Copied from ShopSettings when the order is marked express (0 = not express).
+    express_percent = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal("0.00"))
+    # Owner only. Either a naira amount or a percentage of items + express, never both.
+    discount_amount = money_field(default=Decimal("0.00"))
+    discount_percent = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal("0.00"))
+    discount_reason = models.CharField(max_length=300, blank=True)  # staff only, never shown to customers
+
     objects = OrderQuerySet.as_manager()
 
     class Meta:
@@ -94,6 +121,14 @@ class Order(models.Model):
             models.Index(fields=["status"]),
             models.Index(fields=["created_at"]),
         ]
+        constraints = [
+            models.CheckConstraint(condition=Q(pickup_fee__gte=0, delivery_fee__gte=0, express_percent__gte=0),
+                                   name="order_charges_not_negative"),
+            models.CheckConstraint(
+                condition=Q(discount_amount__gte=0, discount_percent__gte=0, discount_percent__lte=100)
+                & (Q(discount_amount=0) | Q(discount_percent=0)),
+                name="order_discount_shape"),
+        ]
 
     def __str__(self):
         return self.order_number
@@ -102,10 +137,17 @@ class Order(models.Model):
     def is_guest(self):
         return self.customer_id is None
 
+    @property
+    def is_express(self):
+        return self.express_percent > 0
+
+    @property
+    def has_discount(self):
+        return self.discount_amount > 0 or self.discount_percent > 0
+
     def get_total(self):
-        """Total for one order (lists should use Order.objects.with_total())."""
-        result = self.items.aggregate(t=Sum(F("quantity") * F("unit_price"), output_field=MONEY))["t"]
-        return result or Decimal("0.00")
+        """Total for one order. Uses the same SQL as lists, so the two can never disagree."""
+        return Order.objects.with_total().values_list("total", flat=True).get(pk=self.pk)
 
 
 class OrderItemQuerySet(models.QuerySet):
@@ -120,6 +162,7 @@ class OrderItemQuerySet(models.QuerySet):
 
 class OrderItem(models.Model):
     order = models.ForeignKey(Order, on_delete=models.PROTECT, related_name="items")
+    item_type = models.ForeignKey("catalog.ItemType", on_delete=models.PROTECT, related_name="+")
     service = models.ForeignKey("catalog.Service", on_delete=models.PROTECT, related_name="+")
     description = models.CharField(max_length=200, blank=True, help_text="e.g. colour, brand, stains")
     quantity = models.PositiveIntegerField()
@@ -136,7 +179,12 @@ class OrderItem(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.quantity} x {self.service}"
+        return f"{self.quantity} x {self.name}"
+
+    @property
+    def name(self):
+        """e.g. "Shirt – Dry cleaning"."""
+        return f"{self.item_type.name} – {self.service.name}"
 
     @property
     def line_total(self):
@@ -213,4 +261,4 @@ class CollectionLine(AppendOnlyModel):
         ]
 
     def __str__(self):
-        return f"{self.quantity} x {self.order_item.service}"
+        return f"{self.quantity} x {self.order_item.name}"

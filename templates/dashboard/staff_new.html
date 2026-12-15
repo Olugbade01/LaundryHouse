@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Add staff account | {{ block.super }}{% endblock %}
+{% block content %}
+<div class="form-narrow">
+  <h1 class="h4 mb-1">Add a staff account</h1>
+  <p class="text-muted small mb-3">
+    A password setup link will be emailed to the new staff member straight away.
+    They must follow that link to set their password before they can log in.
+  </p>
+  <form method="post">
+    {% csrf_token %}
+    {% include "includes/form_fields.html" %}
+    <div class="d-flex gap-2 mt-3">
+      <button class="btn btn-primary" type="submit">Create account &amp; send link</button>
+      <a class="btn btn-outline-secondary" href="{% url 'dashboard:staff_list' %}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

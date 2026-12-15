@@ -6,7 +6,7 @@ from django.test import TestCase
 
 from apps.audit.models import AuditLog
 from apps.core.append_only import AppendOnlyError
-from apps.core.testing.factories import make_order, make_owner, make_service, make_staff, make_user
+from apps.core.testing.factories import make_order, make_owner, make_price, make_staff, make_user
 from apps.finance import services as finance
 from apps.finance.models import Receipt, Transaction
 from apps.finance.queries import order_money
@@ -22,7 +22,7 @@ class MoneyTestCase(TestCase):
         self.staff = make_staff()
         self.owner = make_owner()
         # 12 shirts at ₦500 = ₦6,000
-        self.order = make_order(self.staff, items=[(make_service("Shirt", "500"), 12)])
+        self.order = make_order(self.staff, items=[(make_price("Shirt", "500"), 12)])
 
     def pay(self, amount, method=CASH, user=None, order=None):
         return finance.record_payment(user or self.staff, order or self.order, amount=amount, method=method)
@@ -44,7 +44,7 @@ class BalanceTests(MoneyTestCase):
 
     def test_with_balance_matches_and_does_not_double_count(self):
         # Several items AND several payments: a join would multiply the sums.
-        orders.add_item(self.staff, self.order, service_id=make_service("Gown", "2500").pk, quantity=2)
+        orders.add_item(self.staff, self.order, price_id=make_price("Gown", "2500").pk, quantity=2)
         self.pay("1000")
         self.pay("2000")
         annotated = Order.objects.with_balance().get(pk=self.order.pk)

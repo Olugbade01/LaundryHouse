@@ -4,7 +4,7 @@
 <div class="form-narrow">
   <h1 class="h4 mb-2">Website details</h1>
   <p class="small text-muted">What the public website shows. Anything left blank is not shown.
-    Prices come from the <a href="{% url 'dashboard:service_list' %}">services list</a>.
+    Prices come from the <a href="{% url 'dashboard:service_list' %}">price list</a>.
     <a href="{% url 'home' %}" target="_blank">View the website</a>.</p>
   <form method="post">{% csrf_token %}
     {% include "includes/form_fields.html" %}

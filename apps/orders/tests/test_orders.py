@@ -5,7 +5,7 @@ from django.test import TestCase
 
 from apps.audit.models import AuditLog
 from apps.core.append_only import AppendOnlyError
-from apps.core.testing.factories import make_order, make_owner, make_service, make_staff, make_user
+from apps.core.testing.factories import make_order, make_owner, make_price, make_staff, make_user
 from apps.orders import services
 from apps.orders.models import Order, OrderStatusHistory
 
@@ -34,7 +34,7 @@ class CreateOrderTests(TestCase):
         self.assertEqual((order.customer_name, order.customer_email), ("Ada Obi", "ada@example.com"))
 
     def test_price_comes_from_catalog_and_total_is_calculated(self):
-        shirt, gown = make_service("Shirt", "500"), make_service("Gown", "2500.50")
+        shirt, gown = make_price("Shirt", "500"), make_price("Gown", "2500.50")
         order = make_order(self.staff, items=[(shirt, 3), (gown, 2)])
         self.assertEqual(order.get_total(), Decimal("6501.00"))
         self.assertEqual(Order.objects.with_total().get(pk=order.pk).total, Decimal("6501.00"))
@@ -50,7 +50,7 @@ class CreateOrderTests(TestCase):
             "bad phone": {"customer_phone": "12345"},
             "no name": {"customer_name": "  "},
             "no items": {"items": []},
-            "inactive service": {"items": [(make_service("Old", "100", active=False), 1)]},
+            "inactive service": {"items": [(make_price("Old", "100", active=False), 1)]},
         }
         for label, kwargs in cases.items():
             with self.subTest(label), self.assertRaises(ValidationError):
@@ -59,7 +59,7 @@ class CreateOrderTests(TestCase):
 
     def test_failed_order_does_not_use_up_a_number(self):
         with self.assertRaises(ValidationError):
-            make_order(self.staff, items=[(make_service("Old", "100", active=False), 1)])
+            make_order(self.staff, items=[(make_price("Old", "100", active=False), 1)])
         self.assertEqual(make_order(self.staff).order_number, "ALH-000001")
 
     def test_customers_cannot_create_walk_in_orders(self):
@@ -70,13 +70,13 @@ class CreateOrderTests(TestCase):
 class ItemEditTests(TestCase):
     def setUp(self):
         self.staff = make_staff()
-        self.shirt = make_service("Shirt", "500")
+        self.shirt = make_price("Shirt", "500")
         self.order = make_order(self.staff, items=[(self.shirt, 2)])
         self.item = self.order.items.get()
 
     def test_staff_can_add_update_and_remove_items(self):
-        trousers = make_service("Trousers", "700")
-        services.add_item(self.staff, self.order, service_id=trousers.pk, quantity=1)
+        trousers = make_price("Trousers", "700")
+        services.add_item(self.staff, self.order, price_id=trousers.pk, quantity=1)
         services.update_item(self.staff, self.item, quantity=5, description="white")
         self.assertEqual(self.order.get_total(), Decimal("3200.00"))
         services.remove_item(self.staff, self.item)

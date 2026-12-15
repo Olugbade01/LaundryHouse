@@ -1,0 +1,27 @@
+{% extends "base.html" %}{% load core_tags %}
+{% block title %}Discount {{ order.order_number }} | {{ block.super }}{% endblock %}
+{% block content %}
+<div class="form-narrow">
+  <h1 class="h4 mb-3">Discount on {{ order.order_number }}</h1>
+  <p class="small text-muted">Items{% if order.express_charge %} + express{% endif %}: {{ service_charge|naira }}. A percentage is taken off that amount (not off pickup or delivery). Paid so far: {{ order.net_paid|naira }}. The total can't go below what has been paid: give a refund first if needed.</p>
+  {% if order.has_discount %}
+    <div class="alert alert-info small">Current discount: {% if order.discount_percent %}{{ order.discount_percent|floatformat:"-2" }}% ({{ order.discount_total|naira }}){% else %}{{ order.discount_amount|naira }}{% endif %}. Reason: {{ order.discount_reason }}</div>
+  {% endif %}
+  <div class="card mb-3"><div class="card-body">
+    <form method="post">{% csrf_token %}
+      {% include "includes/form_fields.html" %}
+      <button class="btn btn-primary" type="submit">Save discount</button>
+      <a class="btn btn-link" href="{% url 'dashboard:order_detail' order.order_number %}">Back</a>
+    </form>
+  </div></div>
+  {% if order.has_discount %}
+  <div class="card"><div class="card-body">
+    <h2 class="h6">Remove the discount</h2>
+    <form method="post">{% csrf_token %}
+      {% with form=remove_form %}{% include "includes/form_fields.html" %}{% endwith %}
+      <button class="btn btn-outline-danger" name="remove" value="1" type="submit">Remove discount</button>
+    </form>
+  </div></div>
+  {% endif %}
+</div>
+{% endblock %}

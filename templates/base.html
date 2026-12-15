@@ -40,11 +40,12 @@
             <li class="nav-item"><a class="nav-link {% if v|startswith:'dashboard:order' and v != 'dashboard:order_new' %}active{% endif %}" href="{% url 'dashboard:order_list' %}">{% icon "orders" 18 %}Orders</a></li>
             <li class="nav-item"><a class="nav-link {% if v == 'dashboard:order_new' %}active{% endif %}" href="{% url 'dashboard:order_new' %}">{% icon "plus" 18 %}New order</a></li>
             <li class="nav-item"><a class="nav-link {% if v == 'dashboard:balances' %}active{% endif %}" href="{% url 'dashboard:balances' %}">{% icon "wallet" 18 %}Money owed</a></li>
-            <li class="nav-item"><a class="nav-link {% if v|startswith:'dashboard:service' %}active{% endif %}" href="{% url 'dashboard:service_list' %}">{% icon "tag" 18 %}Services</a></li>
+            <li class="nav-item"><a class="nav-link {% if v|startswith:'dashboard:service' or v|startswith:'dashboard:price' or v|startswith:'dashboard:item_type' %}active{% endif %}" href="{% url 'dashboard:service_list' %}">{% icon "tag" 18 %}Prices</a></li>
             {% if is_owner %}
               <li class="nav-item dropdown">
                 <a class="nav-link dropdown-toggle {% if v == 'dashboard:website_edit' or v|startswith:'importer:' %}active{% endif %}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">{% icon "user" 18 %}Owner</a>
                 <ul class="dropdown-menu dropdown-menu-end">
+                  <li><a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'dashboard:staff_list' %}">{% icon "user" 18 %}Staff accounts</a></li>
                   <li><a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'dashboard:website_edit' %}">{% icon "globe" 18 %}Website details</a></li>
                   <li><a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'importer:start' %}">{% icon "upload" 18 %}Import old records</a></li>
                   <li><a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'dashboard:diagnostics' %}">{% icon "alert" 18 %}Diagnostics</a></li>
@@ -59,6 +60,7 @@
             {% endif %}
             <li class="nav-item"><a class="nav-link {% if v == 'portal:track' %}active{% endif %}" href="{% url 'portal:track' %}">{% icon "search" 18 %}Track an order</a></li>
             {% if site.show_prices %}<li class="nav-item"><a class="nav-link {% if v == 'prices' %}active{% endif %}" href="{% url 'prices' %}">{% icon "tag" 18 %}Prices</a></li>{% endif %}
+            <li class="nav-item"><a class="nav-link {% if v == 'about' %}active{% endif %}" href="{% url 'about' %}">{% icon "sparkle" 18 %}About</a></li>
             <li class="nav-item"><a class="nav-link {% if v == 'contact' %}active{% endif %}" href="{% url 'contact' %}">{% icon "pin" 18 %}Contact</a></li>
           {% endif %}
           {% if user.is_authenticated %}
@@ -96,6 +98,7 @@
         <div class="col-6 col-md-3 small">
           <div><a href="{% url 'portal:track' %}">Track an order</a></div>
           {% if site.show_prices %}<div><a href="{% url 'prices' %}">Prices</a></div>{% endif %}
+          <div><a href="{% url 'about' %}">About us</a></div>
           <div><a href="{% url 'contact' %}">Contact</a></div>
         </div>
         <div class="col-6 col-md-4 small">
@@ -123,6 +126,7 @@
     {% else %}
       <a class="{% if v == 'home' %}active{% endif %}" href="{% url 'home' %}">{% icon "home" 22 %}Home</a>
       <a class="{% if v == 'portal:track' %}active{% endif %}" href="{% url 'portal:track' %}">{% icon "search" 22 %}Track</a>
+      <a class="{% if v == 'about' %}active{% endif %}" href="{% url 'about' %}">{% icon "sparkle" 22 %}About</a>
       <a class="{% if v == 'contact' %}active{% endif %}" href="{% url 'contact' %}">{% icon "pin" 22 %}Contact</a>
       <a class="{% if v == 'login' or v == 'register' %}active{% endif %}" href="{% url 'login' %}">{% icon "user" 22 %}Log in</a>
     {% endif %}

@@ -13,12 +13,15 @@
     {% for item in item_forms %}
       <div class="border rounded p-2 mb-2">
         <div class="row g-2">
-          <div class="col-12 col-sm-6">{{ item.service|with_class:"form-select" }}{% for e in item.service.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+          <div class="col-12 col-sm-6">{{ item.price|with_class:"form-select" }}{% for e in item.price.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
           <div class="col-4 col-sm-2">{{ item.quantity|with_class:"form-control" }}{% for e in item.quantity.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
           <div class="col-8 col-sm-4">{{ item.description|with_class:"form-control" }}</div>
         </div>
       </div>
     {% endfor %}
+    <h2 class="h5 mt-4">Pickup, delivery and express</h2>
+    <p class="small text-muted">Only if the customer wants them. Pickup and delivery are charged separately: type the amount agreed with the customer.</p>
+    {% with form=charges_form %}{% include "includes/form_fields.html" %}{% endwith %}
     <button class="btn btn-primary mt-2" type="submit">Create order</button>
   </form>
 </div>

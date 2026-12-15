@@ -12,7 +12,7 @@
       <ul class="list-group list-group-flush">
         {% for item in items %}
           <li class="list-group-item d-flex justify-content-between">
-            <span>{{ item.quantity }} × {{ item.service.name }}{% if item.description %} <span class="text-muted small">({{ item.description }})</span>{% endif %}
+            <span>{{ item.quantity }} × {{ item.name }}{% if item.description %} <span class="text-muted small">({{ item.description }})</span>{% endif %}
               {% if item.collected %}<div class="small text-muted">{{ item.collected }} collected{% if item.remaining %}, {{ item.remaining }} still at the shop{% endif %}</div>{% endif %}</span>
             <span>{{ item.line_total|naira }}</span>
           </li>
@@ -24,6 +24,15 @@
     <div class="card mb-3">
       <div class="card-header">Money</div>
       <div class="card-body">
+        {% if order.express_charge or order.discount_total or order.pickup_fee or order.delivery_fee %}
+        <div class="small border-bottom pb-2 mb-2">
+          <div class="d-flex justify-content-between"><span>Items</span><span>{{ order.items_total|naira }}</span></div>
+          {% if order.express_charge %}<div class="d-flex justify-content-between"><span>Express (+{{ order.express_percent|floatformat:"-2" }}%)</span><span>{{ order.express_charge|naira }}</span></div>{% endif %}
+          {% if order.discount_total %}<div class="d-flex justify-content-between"><span>Discount</span><span>-{{ order.discount_total|naira }}</span></div>{% endif %}
+          {% if order.pickup_fee %}<div class="d-flex justify-content-between"><span>Pickup</span><span>{{ order.pickup_fee|naira }}</span></div>{% endif %}
+          {% if order.delivery_fee %}<div class="d-flex justify-content-between"><span>Delivery</span><span>{{ order.delivery_fee|naira }}</span></div>{% endif %}
+        </div>
+        {% endif %}
         <div class="d-flex justify-content-between"><span>Total</span><strong>{{ order.total|naira }}</strong></div>
         <div class="d-flex justify-content-between"><span>Paid</span><span>{{ order.net_paid|naira }}</span></div>
         {% if order.status != "cancelled" %}
@@ -49,7 +58,7 @@
         {% for c in collections %}
           <li class="list-group-item small">
             {{ c.collected_at|date:"j M Y, H:i" }} by {{ c.collected_by_name }}:
-            {% for line in c.lines.all %}{{ line.quantity }} × {{ line.order_item.service.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
+            {% for line in c.lines.all %}{{ line.quantity }} × {{ line.order_item.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
           </li>
         {% endfor %}
       </ul>

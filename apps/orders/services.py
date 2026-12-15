@@ -4,13 +4,15 @@ Each one checks permissions, locks the order row, and writes history/audit rows.
 Permission problems raise PermissionDenied; broken business rules raise ValidationError.
 """
 
+from decimal import Decimal, InvalidOperation
+
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 
 from apps.accounts.roles import is_shop_staff
 from apps.audit.services import record
-from apps.catalog.models import Service
-from apps.core.money import format_naira
+from apps.catalog.models import Price, ShopSettings
+from apps.core.money import format_naira, to_money
 from apps.core.numbers import ORDER, format_order_number, next_number
 from apps.core.phones import normalize_phone
 from apps.finance.queries import has_any_payment, net_paid
@@ -37,11 +39,19 @@ def order_has_payment(order):
     return has_any_payment(order)
 
 
-def _check_total_covers_payments(order):
-    """After an item change, the total may not drop below what has been paid."""
-    if order.get_total() < net_paid(order):
+def _check_totals(order):
+    """
+    After any change to items, charges or discount: the discount can't be more than the
+    items (+ express), and the total may not drop below what has been paid.
+    """
+    money = Order.objects.with_total().values("items_total", "express_charge", "discount_total", "total") \
+                                      .get(pk=order.pk)
+    if money["discount_total"] > money["items_total"] + money["express_charge"]:
+        raise ValidationError("The discount would be more than the cost of the items. "
+                              "Lower or remove the discount first.")
+    if money["total"] < net_paid(order):
         raise ValidationError("The new total would be less than what has been paid. "
-                              "Give a refund first, then change the items.")
+                              "Give a refund first, then make this change.")
 
 
 def _require_staff(user):
@@ -81,24 +91,44 @@ def _ensure_can_edit_items(user, order):
         raise PermissionDenied("A payment has been recorded, so only the owner can change items.")
 
 
-def _add_item(order, service_id, quantity, description=""):
-    # Price comes from the catalog, read fresh from the database, never from the form.
-    service = Service.objects.filter(pk=service_id, is_active=True).first()
-    if service is None:
-        raise ValidationError("That service is not available.")
+def _add_item(order, price_id, quantity, description=""):
+    # The price comes from the price list, read fresh from the database, never from the form.
+    price = Price.objects.available().select_related("item_type", "service").filter(pk=price_id).first()
+    if price is None:
+        raise ValidationError("That item and service is not available.")
     if int(quantity) < 1:
         raise ValidationError("Quantity must be at least 1.")
-    return OrderItem.objects.create(order=order, service=service, quantity=int(quantity),
-                                    description=(description or "").strip(), unit_price=service.current_price)
+    return OrderItem.objects.create(order=order, item_type=price.item_type, service=price.service,
+                                    quantity=int(quantity), description=(description or "").strip(),
+                                    unit_price=price.current_price)
+
+
+def _fee(value, label):
+    try:
+        value = to_money(value or 0)
+    except (InvalidOperation, ValueError, TypeError) as exc:
+        raise ValidationError(f"Enter a valid {label}.") from exc
+    if value < 0:
+        raise ValidationError(f"The {label} can't be negative.")
+    return value
+
+
+def _shop_express_percent():
+    percent = ShopSettings.load().express_percent
+    if percent <= 0:
+        raise ValidationError("Express service has no charge set yet. The owner sets it on the Prices page.")
+    return percent
 
 
 @transaction.atomic
 def create_order(user, *, customer_name, customer_phone, items, customer_email="", account=None,
-                 branch=None, notes="", customer_whatsapp="", request=None):
+                 branch=None, notes="", customer_whatsapp="", pickup_fee=0, delivery_fee=0, express=False,
+                 request=None):
     """
     Staff create a walk-in order. `account` links it to a customer account; leave it empty
-    for a guest order. `items` is a list of dicts: service_id, quantity, description.
-    `customer_whatsapp` defaults to the phone number.
+    for a guest order. `items` is a list of dicts: price_id, quantity, description.
+    `customer_whatsapp` defaults to the phone number. Pickup and delivery fees are typed by
+    staff; the express percentage comes from the shop settings.
     """
     _require_staff(user)
     if not (customer_name or "").strip():
@@ -115,6 +145,8 @@ def create_order(user, *, customer_name, customer_phone, items, customer_email="
         raise ValidationError("Add at least one item.")
     if account is not None and not account.is_active:
         raise ValidationError("That customer account is not active.")
+    pickup_fee, delivery_fee = _fee(pickup_fee, "pickup charge"), _fee(delivery_fee, "delivery charge")
+    express_percent = _shop_express_percent() if express else Decimal("0.00")
 
     order = Order.objects.create(
         order_number=format_order_number(next_number(ORDER)),
@@ -127,24 +159,29 @@ def create_order(user, *, customer_name, customer_phone, items, customer_email="
         branch=branch,
         created_by=user,
         notes=(notes or "").strip(),
+        pickup_fee=pickup_fee,
+        delivery_fee=delivery_fee,
+        express_percent=express_percent,
     )
     for item in items:
-        _add_item(order, item["service_id"], item["quantity"], item.get("description", ""))
+        _add_item(order, item["price_id"], item["quantity"], item.get("description", ""))
     OrderStatusHistory.objects.create(order=order, from_status="", to_status=S.RECEIVED, changed_by=user,
                                       note="Order created")
     record("order.create", actor=user, obj=order,
-           details={"order_number": order.order_number, "guest": account is None}, request=request)
+           details={"order_number": order.order_number, "guest": account is None,
+                    "pickup_fee": str(pickup_fee), "delivery_fee": str(delivery_fee),
+                    "express_percent": str(express_percent)}, request=request)
     notify(Notification.Kind.RECEIVED, order)
     return order
 
 
 @transaction.atomic
-def add_item(user, order, *, service_id, quantity, description="", request=None):
+def add_item(user, order, *, price_id, quantity, description="", request=None):
     order = _lock(order)
     _ensure_can_edit_items(user, order)
-    item = _add_item(order, service_id, quantity, description)
+    item = _add_item(order, price_id, quantity, description)
     record("order.item_add", actor=user, obj=order,
-           details={"item": item.pk, "service": item.service.name, "quantity": item.quantity,
+           details={"item": item.pk, "name": item.name, "quantity": item.quantity,
                     "unit_price": str(item.unit_price)}, request=request)
     return item
 
@@ -164,7 +201,7 @@ def update_item(user, item, *, quantity, description, request=None):
     before = {"quantity": item.quantity, "description": item.description}
     item.quantity, item.description = int(quantity), (description or "").strip()
     item.save(update_fields=["quantity", "description"])
-    _check_total_covers_payments(order)
+    _check_totals(order)
     record("order.item_update", actor=user, obj=order,
            details={"item": item.pk, "before": before,
                     "after": {"quantity": item.quantity, "description": item.description}}, request=request)
@@ -180,10 +217,10 @@ def remove_item(user, item, request=None):
         raise ValidationError("An order needs at least one item. Cancel the order instead.")
     if _collected(item):
         raise ValidationError("Some of this item were already handed over, so it can't be removed.")
-    details = {"item": item.pk, "service": item.service.name, "quantity": item.quantity,
+    details = {"item": item.pk, "name": item.name, "quantity": item.quantity,
                "unit_price": str(item.unit_price)}
     item.delete()
-    _check_total_covers_payments(order)
+    _check_totals(order)
     record("order.item_remove", actor=user, obj=order, details=details, request=request)
 
 
@@ -200,6 +237,83 @@ def change_status(user, order, to_status, note="", request=None):
            request=request)
     if to_status == S.READY:
         notify(Notification.Kind.READY, order)
+    return order
+
+
+# ---------- Charges and discount ----------
+
+def _ensure_open(order):
+    if order.status in CLOSED:
+        raise ValidationError(f"This order is {order.get_status_display().lower()}. Nothing on it can be changed.")
+
+
+@transaction.atomic
+def set_fees(user, order, *, pickup_fee, delivery_fee, request=None):
+    """Staff set the pickup and delivery charges (separate amounts, 0 = none)."""
+    _require_staff(user)
+    order = _lock(order)
+    _ensure_open(order)
+    pickup_fee, delivery_fee = _fee(pickup_fee, "pickup charge"), _fee(delivery_fee, "delivery charge")
+    before = {"pickup_fee": str(order.pickup_fee), "delivery_fee": str(order.delivery_fee)}
+    order.pickup_fee, order.delivery_fee = pickup_fee, delivery_fee
+    order.save(update_fields=["pickup_fee", "delivery_fee"])
+    _check_totals(order)
+    after = {"pickup_fee": str(pickup_fee), "delivery_fee": str(delivery_fee)}
+    if before != after:
+        record("order.fees", actor=user, obj=order, details={"before": before, "after": after}, request=request)
+    return order
+
+
+@transaction.atomic
+def set_express(user, order, express, request=None):
+    """
+    Mark an order express (the shop's current express % is copied onto it) or not.
+    It changes the price, so it follows the item rule: staff until a payment exists, then the owner.
+    """
+    order = _lock(order)
+    _ensure_can_edit_items(user, order)
+    old = order.express_percent
+    if bool(express) == (old > 0):
+        return order  # no change (an express order keeps the percentage it was marked with)
+    new = _shop_express_percent() if express else Decimal("0.00")
+    order.express_percent = new
+    order.save(update_fields=["express_percent"])
+    _check_totals(order)
+    record("order.express", actor=user, obj=order, details={"old": str(old), "new": str(new)}, request=request)
+    return order
+
+
+@transaction.atomic
+def set_discount(user, order, *, amount=0, percent=0, reason="", request=None):
+    """
+    Owner only. A discount is either a naira amount or a percentage of items + express (not
+    both; 0 and 0 removes it). A reason is always needed. Allowed after payments have started,
+    but the total can't drop below what has been paid (refund first).
+    """
+    if not user.has_perm("accounts.give_discount"):
+        raise PermissionDenied("Only the owner can give discounts.")
+    order = _lock(order)
+    _ensure_open(order)
+    amount = _fee(amount, "discount amount")
+    try:
+        percent = Decimal(str(percent or 0)).quantize(Decimal("0.01"))
+    except (InvalidOperation, ValueError) as exc:
+        raise ValidationError("Enter a valid percentage.") from exc
+    if amount and percent:
+        raise ValidationError("Give the discount as an amount or as a percentage, not both.")
+    if not Decimal("0") <= percent <= Decimal("100"):
+        raise ValidationError("A percentage discount must be between 0% and 100%.")
+    reason = (reason or "").strip()
+    if not reason:
+        raise ValidationError("Give a reason for the discount (or for removing it).")
+    before = {"amount": str(order.discount_amount), "percent": str(order.discount_percent)}
+    order.discount_amount, order.discount_percent = amount, percent
+    order.discount_reason = reason if (amount or percent) else ""
+    order.save(update_fields=["discount_amount", "discount_percent", "discount_reason"])
+    _check_totals(order)
+    record("order.discount", actor=user, obj=order,
+           details={"before": before, "after": {"amount": str(amount), "percent": str(percent)},
+                    "reason": reason}, request=request)
     return order
 
 
@@ -290,7 +404,7 @@ def collect_items(user, order, *, quantities, collected_by_name, note="", reques
         if item is None:
             raise ValidationError("That item is not on this order.")
         if qty < 0 or qty > item.remaining:
-            raise ValidationError(f"{item.service.name}: you can hand over at most {item.remaining}.")
+            raise ValidationError(f"{item.name}: you can hand over at most {item.remaining}.")
         lines.append((item, qty))
     if not lines:
         raise ValidationError("Enter how many of each item are being collected.")
@@ -363,7 +477,7 @@ def create_imported_order(user, *, customer_name, customer_phone, customer_whats
     - items already handed over before this system are recorded as one hand-over
     - no "order received" message is sent to the customer
     It still gets a normal ALH- number and follows every rule from here on.
-    `items`: dicts with service_id, quantity, unit_price, description, collected.
+    `items`: dicts with price_id, quantity, unit_price, description, collected.
     """
     if not user.has_perm("accounts.import_records"):
         raise PermissionDenied("Only the owner can import old records.")
@@ -387,15 +501,16 @@ def create_imported_order(user, *, customer_name, customer_phone, customer_whats
     )
     handed_over = []
     for row in items:
-        service = Service.objects.filter(pk=row["service_id"]).first()
-        if service is None:
-            raise ValidationError("Choose a service for every item.")
+        price = Price.objects.select_related("item_type", "service").filter(pk=row["price_id"]).first()
+        if price is None:
+            raise ValidationError("Choose an item and service for every line.")
         quantity, collected = int(row["quantity"]), int(row.get("collected") or 0)
         if quantity < 1 or not 0 <= collected <= quantity:
-            raise ValidationError(f"{service.name}: check the quantity and how many were already collected.")
+            raise ValidationError(f"{price}: check the quantity and how many were already collected.")
         if row["unit_price"] < 0:
-            raise ValidationError(f"{service.name}: the price can't be negative.")
-        item = OrderItem.objects.create(order=order, service=service, quantity=quantity,
+            raise ValidationError(f"{price}: the price can't be negative.")
+        item = OrderItem.objects.create(order=order, item_type=price.item_type, service=price.service,
+                                        quantity=quantity,
                                         unit_price=row["unit_price"], description=row.get("description", ""))
         if collected:
             handed_over.append((item, collected))

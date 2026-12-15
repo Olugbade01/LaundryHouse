@@ -3,7 +3,7 @@ from decimal import Decimal
 from django.test import TestCase
 from django.urls import reverse
 
-from apps.core.testing.factories import make_order, make_owner, make_service, make_staff, make_user
+from apps.core.testing.factories import make_order, make_owner, make_price, make_staff, make_user
 from apps.orders.models import Order
 
 
@@ -39,7 +39,7 @@ class NewOrderViewTests(TestCase):
     def setUp(self):
         self.staff = make_staff()
         self.client.force_login(self.staff)
-        self.shirt = make_service("Shirt", "500")
+        self.shirt = make_price("Shirt", "500")
 
     def post_order(self, **extra):
         data = {"customer_name": "Ada Obi", "customer_phone": "0803 123 4567",
@@ -101,7 +101,7 @@ class OwnerViewTests(TestCase):
 class MoneyViewTests(TestCase):
     def setUp(self):
         self.staff = make_staff()
-        self.order = make_order(self.staff, items=[(make_service("Shirt", "500"), 4)])  # ₦2,000
+        self.order = make_order(self.staff, items=[(make_price("Shirt", "500"), 4)])  # ₦2,000
         self.detail = reverse("dashboard:order_detail", args=[self.order.order_number])
 
     def test_staff_records_payment_and_sees_receipt(self):

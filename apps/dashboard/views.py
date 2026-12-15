@@ -15,7 +15,7 @@ from apps.accounts import linking
 from apps.accounts.models import GuestLinkRequest
 from apps.accounts.roles import owner_required, staff_required
 from apps.catalog import services as catalog
-from apps.catalog.models import Service
+from apps.catalog.models import ItemType, Price, Service, ShopSettings
 from apps.finance import services as finance
 from apps.finance.models import Receipt, Transaction
 from apps.notifications.models import Notification
@@ -48,6 +48,7 @@ def home(request):
                                    .order_by("created_at", "id")[:10],
         "ready_to_close": queries.ready_to_close()[:20],
         "whatsapp_to_send": queries.whatsapp_to_send()[:20],
+        "storage_due": queries.storage_due(),
     })
 
 
@@ -102,41 +103,55 @@ def undelivered(request):
 def order_new(request):
     form = forms.NewOrderForm(request.POST or None)
     item_forms = forms.ItemFormSet(request.POST or None, prefix="items")
-    if request.method == "POST" and form.is_valid() and item_forms.is_valid():
+    charges_form = forms.NewOrderChargesForm(request.POST or None, prefix="charges")
+    if request.method == "POST" and all([form.is_valid(), item_forms.is_valid(), charges_form.is_valid()]):
         items = [
-            {"service_id": f.cleaned_data["service"].pk, "quantity": f.cleaned_data["quantity"],
+            {"price_id": f.cleaned_data["price"], "quantity": f.cleaned_data["quantity"],
              "description": f.cleaned_data["description"]}
-            for f in item_forms if f.cleaned_data.get("service")
+            for f in item_forms if f.cleaned_data.get("price")
         ]
-        data = form.cleaned_data
+        data, charges = form.cleaned_data, charges_form.cleaned_data
         try:
             order = orders.create_order(
                 request.user, customer_name=data["customer_name"], customer_phone=data["customer_phone"],
                 customer_email=data["customer_email"], customer_whatsapp=data["customer_whatsapp"],
                 account=data["account_email"],
-                branch=data.get("branch"), notes=data["notes"], items=items, request=request)
+                branch=data.get("branch"), notes=data["notes"], items=items,
+                pickup_fee=charges["pickup_fee"], delivery_fee=charges["delivery_fee"],
+                express=charges.get("express", False), request=request)
         except ValidationError as exc:
             form.add_error(None, _errors(exc))
         else:
             messages.success(request, f"Order {order.order_number} created.")
             return redirect("dashboard:order_detail", number=order.order_number)
-    return render(request, "dashboard/order_new.html", {"form": form, "item_forms": item_forms})
+    return render(request, "dashboard/order_new.html",
+                  {"form": form, "item_forms": item_forms, "charges_form": charges_form})
 
 
 @staff_required
 def order_detail(request, number):
     order = _get_order(number)
     next_statuses = orders.allowed_next_statuses(order)
-    items = order.items.with_collected().select_related("service")
+    items = order.items.with_collected().select_related("item_type", "service")
+    is_open = order.status not in orders.CLOSED
+    can_edit_items = orders.can_edit_items(request.user, order)
     return render(request, "dashboard/order_detail.html", {
         "order": order,
         "items": items,
         "items_remaining": sum(i.remaining for i in items),
         "collections": order.collections.select_related("handed_over_by", "approval__approved_by")
-                                         .prefetch_related("lines__order_item__service"),
+                                         .prefetch_related("lines__order_item__item_type",
+                                                           "lines__order_item__service"),
         "history": order.status_history.select_related("changed_by"),
-        "can_edit_items": orders.can_edit_items(request.user, order),
+        "can_edit_items": can_edit_items,
         "add_item_form": forms.AddItemForm(),
+        "fees_form": forms.FeesForm(prefix="fees", initial={"pickup_fee": order.pickup_fee,
+                                                             "delivery_fee": order.delivery_fee}),
+        "can_set_fees": is_open,
+        "shop_express_percent": ShopSettings.load().express_percent,
+        "can_set_express": can_edit_items,
+        "can_discount": is_open and request.user.has_perm("accounts.give_discount"),
+        "storage": queries.storage_info(order),
         "next_statuses": [(s, Order.Status(s).label) for s in next_statuses],
         "can_cancel": request.user.has_perm("accounts.cancel_order") and order.status not in orders.CLOSED,
         "transactions": order.transactions.select_related("recorded_by", "receipt", "reverses"),
@@ -159,14 +174,14 @@ def item_add(request, number):
     form = forms.AddItemForm(request.POST)
     if form.is_valid():
         try:
-            orders.add_item(request.user, order, service_id=form.cleaned_data["service"].pk,
+            orders.add_item(request.user, order, price_id=form.cleaned_data["price"],
                             quantity=form.cleaned_data["quantity"],
                             description=form.cleaned_data["description"], request=request)
             messages.success(request, "Item added.")
         except ValidationError as exc:
             messages.error(request, _errors(exc))
     else:
-        messages.error(request, "Choose a service and a quantity.")
+        messages.error(request, "Choose an item and service, and a quantity.")
     return redirect("dashboard:order_detail", number=number)
 
 
@@ -216,6 +231,66 @@ def status_change(request, number):
     return redirect("dashboard:order_detail", number=number)
 
 
+@staff_required
+@require_POST
+def fees_set(request, number):
+    order = _get_order(number)
+    form = forms.FeesForm(request.POST, prefix="fees")
+    if form.is_valid():
+        try:
+            orders.set_fees(request.user, order, request=request, **form.cleaned_data)
+            messages.success(request, "Pickup and delivery charges saved.")
+        except ValidationError as exc:
+            messages.error(request, _errors(exc))
+    else:
+        messages.error(request, "Enter the charges as amounts (0 or more).")
+    return redirect("dashboard:order_detail", number=number)
+
+
+@staff_required
+@require_POST
+def express_set(request, number):
+    order = _get_order(number)
+    express = request.POST.get("express") == "on"
+    try:
+        orders.set_express(request.user, order, express, request=request)
+        messages.success(request, "Marked as express." if express else "Express removed.")
+    except ValidationError as exc:
+        messages.error(request, _errors(exc))
+    return redirect("dashboard:order_detail", number=number)
+
+
+@owner_required
+def discount_set(request, number):
+    order = _get_order(number)
+    initial = {"kind": forms.DiscountForm.PERCENT if order.discount_percent else forms.DiscountForm.AMOUNT,
+               "value": order.discount_percent or order.discount_amount or None}
+    form = forms.DiscountForm(request.POST or None, initial=initial)
+    remove_form = forms.RemoveDiscountForm(request.POST or None, prefix="remove")
+    if request.method == "POST":
+        removing = "remove" in request.POST
+        chosen = remove_form if removing else form
+        if chosen.is_valid():
+            kwargs = ({"amount": 0, "percent": 0, "reason": remove_form.cleaned_data["reason"]} if removing
+                      else form.service_kwargs())
+            try:
+                orders.set_discount(request.user, order, request=request, **kwargs)
+            except ValidationError as exc:
+                chosen.add_error(None, _errors(exc))
+            else:
+                messages.success(request, "Discount removed." if removing else "Discount saved.")
+                return redirect("dashboard:order_detail", number=number)
+        # Only show errors on the form that was sent.
+        if removing:
+            form = forms.DiscountForm(initial=initial)
+        else:
+            remove_form = forms.RemoveDiscountForm(prefix="remove")
+    return render(request, "dashboard/discount.html", {
+        "order": order, "form": form, "remove_form": remove_form,
+        "service_charge": order.items_total + order.express_charge,
+    })
+
+
 @owner_required
 def order_cancel(request, number):
     order = _get_order(number)
@@ -236,7 +311,7 @@ def order_ticket(request, number):
     """Printable drop-off ticket given to the customer."""
     order = _get_order(number)
     return render(request, "dashboard/order_ticket.html",
-                  {"order": order, "items": order.items.select_related("service")})
+                  {"order": order, "items": order.items.select_related("item_type", "service")})
 
 
 @owner_required
@@ -273,7 +348,7 @@ def whatsapp_sent(request, number, note_id):
 @staff_required
 def collect(request, number):
     order = _get_order(number)
-    items = order.items.with_collected().select_related("service")
+    items = order.items.with_collected().select_related("item_type", "service")
     form = forms.CollectForm(request.POST or None, items=items,
                              initial={"collected_by_name": order.customer_name})
     if request.method == "POST" and form.is_valid():
@@ -368,56 +443,120 @@ def receipt(request, receipt_number):
                    "amount": finance.receipt_amount(receipt)})
 
 
-# ---------- Services and prices ----------
+# ---------- Price list: item types, services and a price for each pair ----------
 
 @staff_required
 def service_list(request):
-    return render(request, "dashboard/service_list.html", {"services": Service.objects.all()})
+    """The price list grouped by item type. Staff can look; only the owner gets the forms."""
+    prices = Price.objects.select_related("item_type", "service")
+    by_type = {}
+    for price in prices:
+        by_type.setdefault(price.item_type_id, []).append(price)
+    item_types = list(ItemType.objects.all())
+    return render(request, "dashboard/service_list.html", {
+        "groups": [(it, by_type.get(it.pk, [])) for it in item_types],
+        "item_types": item_types,
+        "services": Service.objects.all(),
+        "express_percent": ShopSettings.load().express_percent,
+        "price_form": forms.PriceAddForm(),
+        "item_type_form": forms.NameForm(prefix="item_type"),
+        "service_form": forms.NameForm(prefix="service"),
+        "express_form": forms.ExpressForm(initial={"express_percent": ShopSettings.load().express_percent}),
+    })
+
+
+def _post_and_back(request, form, action, success):
+    """Shared by the small owner forms on the price list page."""
+    if form.is_valid():
+        try:
+            action(form.cleaned_data)
+            messages.success(request, success)
+        except ValidationError as exc:
+            messages.error(request, _errors(exc))
+    else:
+        messages.error(request, " ".join(e for errors in form.errors.values() for e in errors))
+    return redirect("dashboard:service_list")
 
 
 @owner_required
-def service_new(request):
-    form = forms.ServiceForm(request.POST or None)
+@require_POST
+def item_type_add(request):
+    return _post_and_back(request, forms.NameForm(request.POST, prefix="item_type"),
+                          lambda d: catalog.create_item_type(request.user, name=d["name"], request=request),
+                          "Item type added.")
+
+
+@owner_required
+@require_POST
+def service_add(request):
+    return _post_and_back(request, forms.NameForm(request.POST, prefix="service"),
+                          lambda d: catalog.create_service(request.user, name=d["name"], request=request),
+                          "Service added.")
+
+
+@owner_required
+@require_POST
+def price_add(request):
+    return _post_and_back(
+        request, forms.PriceAddForm(request.POST),
+        lambda d: catalog.set_price(request.user, item_type=d["item_type"], service=d["service"],
+                                    price=d["price"], request=request),
+        "Price added.")
+
+
+@owner_required
+@require_POST
+def express_percent_set(request):
+    return _post_and_back(
+        request, forms.ExpressForm(request.POST),
+        lambda d: catalog.set_express_percent(request.user, d["express_percent"], request=request),
+        "Express charge saved.")
+
+
+def _name_edit(request, obj, update, kind):
+    form = forms.NameEditForm(request.POST or None, initial={"name": obj.name, "is_active": obj.is_active})
     if request.method == "POST" and form.is_valid():
         try:
-            catalog.create_service(request.user, name=form.cleaned_data["name"],
-                                   category=form.cleaned_data["category"], price=form.cleaned_data["price"],
-                                   request=request)
+            update(request.user, obj, request=request, **form.cleaned_data)
         except ValidationError as exc:
             form.add_error(None, _errors(exc))
         else:
-            messages.success(request, "Service added.")
+            messages.success(request, f"{kind} saved.")
             return redirect("dashboard:service_list")
-    return render(request, "dashboard/service_new.html", {"form": form})
+    return render(request, "dashboard/name_edit.html", {"obj": obj, "kind": kind, "form": form})
+
+
+@owner_required
+def item_type_edit(request, item_type_id):
+    return _name_edit(request, get_object_or_404(ItemType, pk=item_type_id), catalog.update_item_type, "Item type")
 
 
 @owner_required
 def service_edit(request, service_id):
-    service = get_object_or_404(Service, pk=service_id)
-    details_form = forms.ServiceDetailsForm(
-        initial={"name": service.name, "category": service.category, "is_active": service.is_active})
-    price_form = forms.PriceChangeForm(initial={"new_price": service.current_price})
+    return _name_edit(request, get_object_or_404(Service, pk=service_id), catalog.update_service, "Service")
+
+
+@owner_required
+def price_edit(request, price_id):
+    price = get_object_or_404(Price.objects.select_related("item_type", "service"), pk=price_id)
+    form = forms.PriceChangeForm(initial={"new_price": price.current_price})
     if request.method == "POST":
         try:
-            if "change_price" in request.POST:
-                price_form = forms.PriceChangeForm(request.POST)
-                if price_form.is_valid():
-                    catalog.change_price(request.user, service, price_form.cleaned_data["new_price"],
-                                         price_form.cleaned_data["reason"], request=request)
-                    messages.success(request, "Price changed.")
-                    return redirect("dashboard:service_edit", service_id=service.pk)
-            else:
-                details_form = forms.ServiceDetailsForm(request.POST)
-                if details_form.is_valid():
-                    catalog.update_service_details(request.user, service, request=request,
-                                                   **details_form.cleaned_data)
-                    messages.success(request, "Service updated.")
-                    return redirect("dashboard:service_edit", service_id=service.pk)
+            if "offered" in request.POST:
+                catalog.set_price_active(request.user, price, request.POST["offered"] == "1", request=request)
+                messages.success(request, "Saved.")
+                return redirect("dashboard:price_edit", price_id=price.pk)
+            form = forms.PriceChangeForm(request.POST)
+            if form.is_valid():
+                catalog.set_price(request.user, item_type=price.item_type, service=price.service,
+                                  price=form.cleaned_data["new_price"], reason=form.cleaned_data["reason"],
+                                  request=request)
+                messages.success(request, "Price changed.")
+                return redirect("dashboard:price_edit", price_id=price.pk)
         except ValidationError as exc:
             messages.error(request, _errors(exc))
-    return render(request, "dashboard/service_edit.html", {
-        "service": service, "details_form": details_form, "price_form": price_form,
-        "price_history": service.price_changes.select_related("changed_by"),
+    return render(request, "dashboard/price_edit.html", {
+        "price": price, "form": form, "price_history": price.price_changes.select_related("changed_by"),
     })
 
 
@@ -470,6 +609,134 @@ def website_edit(request):
         messages.success(request, "Website details saved.")
         return redirect("dashboard:website_edit")
     return render(request, "dashboard/website_edit.html", {"form": form})
+
+
+# ---------- Owner: staff management ----------
+
+@owner_required
+def staff_list(request):
+    """All staff accounts: active and inactive."""
+    from apps.accounts.models import User
+    from apps.accounts.roles import STAFF, OWNER
+
+    staff = (
+        User.objects
+        .filter(groups__name__in=[STAFF, OWNER])
+        .exclude(pk=request.user.pk)
+        .prefetch_related("groups")
+        .order_by("full_name")
+    )
+    return render(request, "dashboard/staff_list.html", {"staff": staff})
+
+
+@owner_required
+def staff_new(request):
+    """Owner creates a new staff account. A setup/reset email is sent automatically."""
+    from apps.accounts.owner_services import create_staff
+
+    form = forms.CreateStaffForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            staff = create_staff(
+                request.user,
+                full_name=form.cleaned_data["full_name"],
+                email=form.cleaned_data["email"],
+                phone=form.cleaned_data["phone"],
+                request=request,
+            )
+        except ValidationError as exc:
+            form.add_error(None, _errors(exc))
+        else:
+            messages.success(
+                request,
+                f"Staff account created for {staff.full_name}. "
+                f"A password setup link has been sent to {staff.email}.",
+            )
+            return redirect("dashboard:staff_list")
+    return render(request, "dashboard/staff_new.html", {"form": form})
+
+
+@owner_required
+@require_POST
+def staff_reset(request, user_id):
+    """Owner sends a password reset link to a staff member."""
+    from django.contrib.auth import get_user_model
+    from apps.accounts.owner_services import send_staff_reset
+
+    staff = get_object_or_404(get_user_model(), pk=user_id)
+    try:
+        send_staff_reset(request.user, staff, request=request)
+    except ValidationError as exc:
+        messages.error(request, _errors(exc))
+    else:
+        messages.success(request, f"Password reset link sent to {staff.email}.")
+    return redirect("dashboard:staff_list")
+
+
+@owner_required
+@require_POST
+def staff_deactivate(request, user_id):
+    """Owner deactivates a staff account."""
+    from django.contrib.auth import get_user_model
+    from apps.accounts.owner_services import deactivate_staff
+
+    staff = get_object_or_404(get_user_model(), pk=user_id)
+    try:
+        deactivate_staff(request.user, staff, request=request)
+    except ValidationError as exc:
+        messages.error(request, _errors(exc))
+    else:
+        messages.success(request, f"{staff.full_name}'s account has been deactivated.")
+    return redirect("dashboard:staff_list")
+
+
+@owner_required
+@require_POST
+def staff_reactivate(request, user_id):
+    """Owner re-enables a deactivated staff account."""
+    from django.contrib.auth import get_user_model
+    from apps.accounts.owner_services import reactivate_staff
+
+    staff = get_object_or_404(get_user_model(), pk=user_id)
+    try:
+        reactivate_staff(request.user, staff, request=request)
+    except ValidationError as exc:
+        messages.error(request, _errors(exc))
+    else:
+        messages.success(request, f"{staff.full_name}'s account has been reactivated.")
+    return redirect("dashboard:staff_list")
+
+
+# ---------- Owner: edit transaction reference / reason ----------
+
+@owner_required
+def transaction_edit(request, number, txn_id):
+    """
+    Owner only. Corrects the reference or reason on a payment or refund.
+    Blocked on closed (Collected / Cancelled) orders, reversed transactions,
+    and reversal entries themselves.
+    """
+    order = _get_order(number)
+    txn = get_object_or_404(Transaction, pk=txn_id, order=order)
+    form = forms.EditTransactionForm(
+        request.POST or None,
+        initial={"reference": txn.reference, "reason": txn.reason},
+    )
+    if request.method == "POST" and form.is_valid():
+        try:
+            finance.edit_transaction_note(
+                request.user, txn,
+                reference=form.cleaned_data["reference"],
+                reason=form.cleaned_data["reason"],
+                request=request,
+            )
+        except ValidationError as exc:
+            form.add_error(None, _errors(exc))
+        else:
+            messages.success(request, "Transaction updated.")
+            return redirect("dashboard:order_detail", number=number)
+    return render(request, "dashboard/transaction_edit.html",
+                  {"order": order, "txn": txn, "form": form})
 
 
 # ---------- Diagnostics (owner) ----------

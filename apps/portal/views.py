@@ -38,9 +38,9 @@ def _order_page_context(order):
     """What a customer (or a guest with the right phone) may see about one order."""
     return {
         "order": order,
-        "items": order.items.with_collected().select_related("service"),
+        "items": order.items.with_collected().select_related("item_type", "service"),
         "history": order.status_history.all(),
-        "collections": order.collections.prefetch_related("lines__order_item__service"),
+        "collections": order.collections.prefetch_related("lines__order_item__item_type", "lines__order_item__service"),
     }
 
 

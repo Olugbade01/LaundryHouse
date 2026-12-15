@@ -11,7 +11,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from apps.audit.models import AuditLog
-from apps.core.testing.factories import make_owner, make_service, make_staff, make_user
+from apps.core.testing.factories import make_owner, make_price, make_staff, make_user
 from apps.finance.models import Receipt, Transaction
 from apps.finance.services import record_payment
 from apps.importer import pdf, services
@@ -81,7 +81,7 @@ class ImportServiceTests(TestCase):
     def setUp(self):
         self.owner = make_owner()
         self.staff = make_staff()
-        self.shirt = make_service("Shirt", "500")  # today's price; the old record says ₦400
+        self.shirt = make_price("Shirt", "500")  # today's price; the old record says ₦400
 
     def data(self, **extra):
         return {"old_reference": "INV-0457", "original_date": date(2026, 11, 3), "customer_name": "Ada Obi",
@@ -89,7 +89,7 @@ class ImportServiceTests(TestCase):
                 "status": S.READY, "notes": "", "paid_before": Decimal("600"), "total_on_invoice": None, **extra}
 
     def items(self, collected=0):
-        return [{"service_id": self.shirt.pk, "quantity": 4, "unit_price": Decimal("400"),
+        return [{"price_id": self.shirt.pk, "quantity": 4, "unit_price": Decimal("400"),
                  "description": "", "collected": collected}]
 
     def test_import_keeps_old_prices_and_date_and_records_the_old_payment(self):
@@ -157,7 +157,7 @@ class ImportServiceTests(TestCase):
 class ImportPagesTests(TestCase):
     def setUp(self):
         self.owner = make_owner()
-        self.shirt = make_service("Shirt", "500")
+        self.shirt = make_price("Shirt", "500")
         self.client.force_login(self.owner)
 
     def upload(self, data=INVOICE, name="invoice-457.pdf"):
@@ -191,7 +191,7 @@ class ImportPagesTests(TestCase):
         self.upload()
         first = ImportDocument.objects.get()
         services.import_record(self.owner, document=first, items=[
-            {"service_id": self.shirt.pk, "quantity": 1, "unit_price": Decimal("400"), "description": "",
+            {"price_id": self.shirt.pk, "quantity": 1, "unit_price": Decimal("400"), "description": "",
              "collected": 0}], data={
             "old_reference": "INV-0457", "original_date": date(2026, 11, 3), "customer_name": "Ada",
             "customer_phone": "08031234567", "status": "received", "paid_before": None, "total_on_invoice": None})
@@ -215,7 +215,7 @@ class ImportPagesTests(TestCase):
 
     def test_search_finds_the_old_reference(self):
         services.import_record(self.owner, items=[
-            {"service_id": self.shirt.pk, "quantity": 1, "unit_price": Decimal("400"), "description": "",
+            {"price_id": self.shirt.pk, "quantity": 1, "unit_price": Decimal("400"), "description": "",
              "collected": 0}], data={
             "old_reference": "Book 2 p.14", "original_date": date(2026, 1, 5), "customer_name": "Bola",
             "customer_phone": "08055555555", "status": "received", "paid_before": None, "total_on_invoice": None})

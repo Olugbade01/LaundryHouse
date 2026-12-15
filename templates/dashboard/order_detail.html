@@ -18,6 +18,7 @@
       {% if order.import_record %}<p class="mb-0 small text-warning-emphasis">Imported from old record {{ order.import_record.old_reference }}
         ({{ order.import_record.get_source_display|lower }}){% if order.import_record.document and is_owner %} · <a href="{% url 'importer:document_file' order.import_record.document_id %}" target="_blank">open PDF</a>{% endif %}</p>{% endif %}
       {% if order.notes %}<p class="mt-2 mb-0 small">{{ order.notes|linebreaksbr }}</p>{% endif %}
+      {% if storage %}<p class="mt-2 mb-0 small {% if storage.overdue %}text-danger{% elif storage.warn %}text-warning-emphasis{% else %}text-muted{% endif %}">Ready since {{ storage.ready_at|date:"j M Y" }}. Keep until {{ storage.due_at|date:"j M Y" }}{% if storage.overdue %}: storage time has ended{% endif %}.</p>{% endif %}
       <p class="mt-2 mb-0 small text-muted">Created {{ order.created_at|date:"j M Y, H:i" }}{% if order.created_by %} by {{ order.created_by.full_name }}{% endif %}{% if order.branch %} · {{ order.branch }}{% endif %}</p>
     </div></div>
 
@@ -101,6 +102,9 @@
                 {% if can_reverse and t.kind != 'reversal' and not t.is_reversed %}
                   <a class="btn btn-sm btn-outline-danger" href="{% url 'dashboard:transaction_reverse' order.order_number t.pk %}">Reverse</a>
                 {% endif %}
+                {% if is_owner and t.kind != 'reversal' and not t.is_reversed and order.status != 'collected' and order.status != 'cancelled' %}
+                  <a class="btn btn-sm btn-outline-secondary" href="{% url 'dashboard:transaction_edit' order.order_number t.pk %}">Edit</a>
+                {% endif %}
               </td>
             </tr>
           {% endfor %}
@@ -119,7 +123,7 @@
           <tbody>
           {% for item in items %}
             <tr>
-              <td>{{ item.service.name }}{% if item.description %}<div class="small text-muted">{{ item.description }}</div>{% endif %}</td>
+              <td>{{ item.name }}{% if item.description %}<div class="small text-muted">{{ item.description }}</div>{% endif %}</td>
               <td class="text-end">{{ item.quantity }}</td>
               <td class="text-end {% if item.remaining %}text-danger{% else %}text-success{% endif %}">{{ item.collected }}</td>
               <td class="text-end">{{ item.unit_price|naira }}</td>
@@ -136,13 +140,16 @@
             </tr>
           {% endfor %}
           </tbody>
-          <tfoot><tr><th colspan="4">Total{% if items_remaining %} <span class="fw-normal text-danger small">({{ items_remaining }} not yet collected)</span>{% endif %}</th><th class="text-end">{{ order.total|naira }}</th>{% if can_edit_items %}<th></th>{% endif %}</tr></tfoot>
+          <tfoot>
+            {% include "includes/order_charges_rows.html" with colspan=4 extra_cell=can_edit_items show_reason=True %}
+            <tr><th colspan="4">Total{% if items_remaining %} <span class="fw-normal text-danger small">({{ items_remaining }} not yet collected)</span>{% endif %}</th><th class="text-end">{{ order.total|naira }}</th>{% if can_edit_items %}<th></th>{% endif %}</tr>
+          </tfoot>
         </table>
       </div>
 
       {% if can_edit_items %}
       <form method="post" action="{% url 'dashboard:item_add' order.order_number %}" class="row g-2">{% csrf_token %}
-        <div class="col-12 col-sm-6">{{ add_item_form.service|with_class:"form-select" }}</div>
+        <div class="col-12 col-sm-6">{{ add_item_form.price|with_class:"form-select" }}</div>
         <div class="col-4 col-sm-2">{{ add_item_form.quantity|with_class:"form-control" }}</div>
         <div class="col-8 col-sm-4">{{ add_item_form.description|with_class:"form-control" }}</div>
         <div class="col-12"><button class="btn btn-outline-primary">Add item</button></div>
@@ -150,13 +157,42 @@
       {% endif %}
     </div></div>
 
+    {% if can_set_fees or can_set_express or can_discount %}
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="h6 text-muted">Pickup, delivery, express and discount</h2>
+      {% if can_set_fees %}
+      <form method="post" action="{% url 'dashboard:fees_set' order.order_number %}" class="row g-2 align-items-end mb-3">{% csrf_token %}
+        <div class="col-6 col-sm-4"><label class="form-label small mb-1" for="{{ fees_form.pickup_fee.id_for_label }}">{{ fees_form.pickup_fee.label }}</label>{{ fees_form.pickup_fee|with_class:"form-control" }}</div>
+        <div class="col-6 col-sm-4"><label class="form-label small mb-1" for="{{ fees_form.delivery_fee.id_for_label }}">{{ fees_form.delivery_fee.label }}</label>{{ fees_form.delivery_fee|with_class:"form-control" }}</div>
+        <div class="col-12 col-sm-4"><button class="btn btn-outline-primary w-100" type="submit">Save charges</button></div>
+      </form>
+      {% endif %}
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        {% if order.is_express %}
+          <span class="badge text-bg-warning">Express +{{ order.express_percent|floatformat:"-2" }}%</span>
+          {% if can_set_express %}
+          <form method="post" action="{% url 'dashboard:express_set' order.order_number %}">{% csrf_token %}
+            <button class="btn btn-sm btn-outline-secondary" type="submit">Remove express</button>
+          </form>
+          {% endif %}
+        {% elif can_set_express and shop_express_percent > 0 %}
+          <form method="post" action="{% url 'dashboard:express_set' order.order_number %}">{% csrf_token %}
+            <input type="hidden" name="express" value="on">
+            <button class="btn btn-sm btn-outline-warning" type="submit">Make express (+{{ shop_express_percent|floatformat:"-2" }}%)</button>
+          </form>
+        {% endif %}
+        {% if can_discount %}<a class="btn btn-sm btn-outline-primary" href="{% url 'dashboard:discount_set' order.order_number %}">{% if order.has_discount %}Change discount{% else %}Give a discount{% endif %}</a>{% endif %}
+      </div>
+    </div></div>
+    {% endif %}
+
     {% if collections %}
     <div class="card mb-3"><div class="card-body">
       <h2 class="h6 text-muted">Hand-overs</h2>
       <ul class="list-unstyled mb-0 small">
         {% for c in collections %}
           <li class="mb-2">{{ c.collected_at|date:"j M Y, H:i" }}: to <strong>{{ c.collected_by_name }}</strong> by {{ c.handed_over_by.full_name }}
-            <div>{% for line in c.lines.all %}{{ line.quantity }} × {{ line.order_item.service.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>
+            <div>{% for line in c.lines.all %}{{ line.quantity }} × {{ line.order_item.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>
             {% if c.approval %}<div class="text-warning-emphasis">Approved by {{ c.approval.approved_by.full_name }} with {{ c.approval.balance_at_approval|naira }} owed: {{ c.approval.reason }}</div>{% endif %}
             {% if c.note %}<div>{{ c.note }}</div>{% endif %}
           </li>

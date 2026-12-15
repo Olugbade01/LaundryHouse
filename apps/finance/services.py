@@ -162,3 +162,37 @@ def reverse_transaction(user, txn, *, reason, request=None):
 def receipt_amount(receipt):
     """The amount to print: always positive (the heading says whether it is a refund)."""
     return abs(receipt.transaction.amount) if receipt else Decimal("0.00")
+
+
+@transaction.atomic
+def edit_transaction_note(user, txn, *, reference, reason, request=None):
+    """
+    Owner only. Updates the reference and reason on a payment or refund transaction,
+    but only while the order is still open (not Collected or Cancelled).
+    Reversals have no editable fields. The amount and method are never changed here;
+    use reverse + re-record for corrections to the amount.
+    """
+    if not user.has_perm("accounts.reverse_transaction"):
+        raise PermissionDenied("Only the owner can edit transaction details.")
+
+    order = _lock(txn.order)
+    _check_open(order)
+
+    txn = Transaction.objects.get(pk=txn.pk)
+    if txn.kind == K.REVERSAL:
+        raise ValidationError("Reversal entries have no editable fields. "
+                              "To correct the amount, reverse this transaction and record a new one.")
+    if txn.is_reversed:
+        raise ValidationError("This transaction has already been reversed and cannot be edited.")
+
+    before = {"reference": txn.reference, "reason": txn.reason}
+    # AppendOnlyModel.save() blocks updates on existing rows, so we go direct to SQL here.
+    # This is intentional and the only place in the codebase where this is allowed.
+    Transaction.objects.filter(pk=txn.pk).update(
+        reference=(reference or "").strip(),
+        reason=(reason or "").strip(),
+    )
+    after = {"reference": (reference or "").strip(), "reason": (reason or "").strip()}
+    record("transaction.edit_note", actor=user, obj=order,
+           details={"transaction": txn.pk, "before": before, "after": after}, request=request)
+    return Transaction.objects.get(pk=txn.pk)

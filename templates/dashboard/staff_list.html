@@ -1,0 +1,66 @@
+{% extends "base.html" %}{% load core_tags %}
+{% block title %}Staff accounts | {{ block.super }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1 class="h3 mb-0">Staff accounts</h1>
+  <a class="btn btn-primary" href="{% url 'dashboard:staff_new' %}">{% icon "plus" 18 %}Add staff</a>
+</div>
+
+{% if staff %}
+<div class="table-responsive">
+  <table class="table table-sm align-middle">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Email</th>
+        <th>Phone</th>
+        <th>Role</th>
+        <th>Status</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for member in staff %}
+      <tr class="{% if not member.is_active %}text-muted{% endif %}">
+        <td>{{ member.full_name }}</td>
+        <td>{{ member.email }}</td>
+        <td>{{ member.phone|phone_display|default:"—" }}</td>
+        <td>
+          {% for group in member.groups.all %}
+            <span class="badge text-bg-secondary">{{ group.name }}</span>
+          {% endfor %}
+        </td>
+        <td>
+          {% if member.is_active %}
+            <span class="badge text-bg-success">Active</span>
+          {% else %}
+            <span class="badge text-bg-warning">Inactive</span>
+          {% endif %}
+        </td>
+        <td class="text-end text-nowrap">
+          {% if member.is_active %}
+            <form method="post" action="{% url 'dashboard:staff_reset' member.pk %}" class="d-inline">
+              {% csrf_token %}
+              <button class="btn btn-sm btn-outline-primary" type="submit">Send reset link</button>
+            </form>
+            <form method="post" action="{% url 'dashboard:staff_deactivate' member.pk %}" class="d-inline"
+                  onsubmit="return confirm('Deactivate {{ member.full_name }}? They will not be able to log in.')">
+              {% csrf_token %}
+              <button class="btn btn-sm btn-outline-danger" type="submit">Deactivate</button>
+            </form>
+          {% else %}
+            <form method="post" action="{% url 'dashboard:staff_reactivate' member.pk %}" class="d-inline">
+              {% csrf_token %}
+              <button class="btn btn-sm btn-outline-success" type="submit">Reactivate</button>
+            </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+  <p class="text-muted">No other staff accounts yet. Use the button above to add one.</p>
+{% endif %}
+{% endblock %}

@@ -1,68 +1,151 @@
-"""All changes to services and prices go through these functions."""
+"""All changes to item types, services, prices and shop pricing settings go through these functions."""
+
+from decimal import Decimal, InvalidOperation
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.utils import timezone
 
 from apps.audit.services import record
 from apps.core.money import to_money
 
-from .models import PriceChange, Service
+from .models import ItemType, Price, PriceChange, Service, ShopSettings
 
 
 def _require_price_permission(user):
     if not user.has_perm("accounts.change_price"):
-        raise PermissionDenied("Only the owner can set prices.")
+        raise PermissionDenied("Only the owner can change the price list.")
 
 
 def _check_price(price):
-    price = to_money(price)
+    try:
+        price = to_money(price)
+    except (InvalidOperation, ValueError, TypeError) as exc:
+        raise ValidationError("Enter a valid price.") from exc
     if price < 0:
         raise ValidationError("A price cannot be negative.")
     return price
 
 
-@transaction.atomic
-def create_service(user, *, name, price, category="", request=None):
-    """Owner only: setting a new service's price counts as setting a price."""
+def _clean_name(name, model, exclude=None):
+    name = (name or "").strip()
+    if not name:
+        raise ValidationError("Enter a name.")
+    taken = model.objects.filter(name__iexact=name)
+    if exclude is not None:
+        taken = taken.exclude(pk=exclude.pk)
+    if taken.exists():
+        raise ValidationError(f"“{name}” is already on the list.")
+    return name
+
+
+# ---------- The two lists ----------
+
+def _create_named(model, action, user, name, request):
     _require_price_permission(user)
-    price = _check_price(price)
-    service = Service.objects.create(name=name.strip(), category=category.strip(), current_price=price)
-    PriceChange.objects.create(service=service, old_price=None, new_price=price, changed_by=user,
-                               reason="New service")
-    record("service.create", actor=user, obj=service, details={"name": service.name, "price": str(price)},
-           request=request)
-    return service
+    obj = model.objects.create(name=_clean_name(name, model))
+    record(action, actor=user, obj=obj, details={"name": obj.name}, request=request)
+    return obj
+
+
+def _update_named(obj, action, user, name, is_active, request):
+    _require_price_permission(user)
+    before = {"name": obj.name, "is_active": obj.is_active}
+    obj.name, obj.is_active = _clean_name(name, type(obj), exclude=obj), bool(is_active)
+    obj.save(update_fields=["name", "is_active"])
+    after = {"name": obj.name, "is_active": obj.is_active}
+    if before != after:
+        record(action, actor=user, obj=obj, details={"before": before, "after": after}, request=request)
+    return obj
 
 
 @transaction.atomic
-def change_price(user, service, new_price, reason, request=None):
-    """Owner only. Orders already taken keep the price they were taken at."""
+def create_item_type(user, *, name, request=None):
+    """Owner only, e.g. "Shirt"."""
+    return _create_named(ItemType, "item_type.create", user, name, request)
+
+
+@transaction.atomic
+def update_item_type(user, item_type, *, name, is_active, request=None):
+    return _update_named(item_type, "item_type.update", user, name, is_active, request)
+
+
+@transaction.atomic
+def create_service(user, *, name, request=None):
+    """Owner only, e.g. "Dry cleaning"."""
+    return _create_named(Service, "service.create", user, name, request)
+
+
+@transaction.atomic
+def update_service(user, service, *, name, is_active, request=None):
+    return _update_named(service, "service.update", user, name, is_active, request)
+
+
+# ---------- Prices for each pair ----------
+
+@transaction.atomic
+def set_price(user, *, item_type, service, price, reason="", request=None):
+    """
+    Owner only. Sets the price of one (item type, service) pair. The first price for a
+    pair needs no reason; changing it does. Orders already taken keep the price they were taken at.
+    """
     _require_price_permission(user)
-    new_price = _check_price(new_price)
-    if not (reason or "").strip():
+    new_price = _check_price(price)
+    reason = (reason or "").strip()
+    row = Price.objects.select_for_update().filter(item_type=item_type, service=service).first()
+    if row is None:
+        row = Price.objects.create(item_type=item_type, service=service, current_price=new_price)
+        PriceChange.objects.create(price=row, old_price=None, new_price=new_price, changed_by=user,
+                                   reason=reason or "New price")
+        record("price.create", actor=user, obj=row,
+               details={"item_type": item_type.name, "service": service.name, "price": str(new_price)},
+               request=request)
+        return row
+    if not reason:
         raise ValidationError("Give a reason for the price change.")
-    service = Service.objects.select_for_update().get(pk=service.pk)
-    old_price = service.current_price
+    old_price = row.current_price
     if new_price == old_price:
         raise ValidationError("The new price is the same as the current price.")
-    service.current_price = new_price
-    service.save(update_fields=["current_price"])
-    PriceChange.objects.create(service=service, old_price=old_price, new_price=new_price,
-                               changed_by=user, reason=reason.strip())
-    record("service.change_price", actor=user, obj=service,
-           details={"old": str(old_price), "new": str(new_price), "reason": reason.strip()}, request=request)
-    return service
+    row.current_price = new_price
+    row.save(update_fields=["current_price"])
+    PriceChange.objects.create(price=row, old_price=old_price, new_price=new_price, changed_by=user,
+                               reason=reason)
+    record("price.change", actor=user, obj=row,
+           details={"item_type": item_type.name, "service": service.name, "old": str(old_price),
+                    "new": str(new_price), "reason": reason}, request=request)
+    return row
 
 
 @transaction.atomic
-def update_service_details(user, service, *, name, category, is_active, request=None):
-    """Name, category and active flag. Owner only (prices are changed with change_price)."""
+def set_price_active(user, price, is_active, request=None):
+    """Owner only. Stop (or start again) offering one pair. Its price history is kept."""
     _require_price_permission(user)
-    before = {"name": service.name, "category": service.category, "is_active": service.is_active}
-    service.name, service.category, service.is_active = name.strip(), category.strip(), is_active
-    service.save(update_fields=["name", "category", "is_active"])
-    after = {"name": service.name, "category": service.category, "is_active": service.is_active}
-    if before != after:
-        record("service.update", actor=user, obj=service, details={"before": before, "after": after},
-               request=request)
-    return service
+    price = Price.objects.select_for_update().get(pk=price.pk)
+    if price.is_active != bool(is_active):
+        price.is_active = bool(is_active)
+        price.save(update_fields=["is_active"])
+        record("price.offered" if is_active else "price.withdrawn", actor=user, obj=price,
+               details={"pair": str(price)}, request=request)
+    return price
+
+
+# ---------- Shop-wide pricing settings ----------
+
+@transaction.atomic
+def set_express_percent(user, percent, request=None):
+    """Owner only. Orders already marked express keep the percentage they were marked with."""
+    _require_price_permission(user)
+    try:
+        percent = Decimal(str(percent)).quantize(Decimal("0.01"))
+    except (InvalidOperation, ValueError) as exc:
+        raise ValidationError("Enter a valid percentage.") from exc
+    if not Decimal("0") <= percent <= Decimal("500"):
+        raise ValidationError("The express charge must be between 0% and 500%.")
+    settings_row = ShopSettings.objects.select_for_update().get(pk=ShopSettings.load().pk)
+    old = settings_row.express_percent
+    if old != percent:
+        settings_row.express_percent, settings_row.updated_at = percent, timezone.now()
+        settings_row.save(update_fields=["express_percent", "updated_at"])
+        record("shop.express_percent", actor=user, obj=settings_row,
+               details={"old": str(old), "new": str(percent)}, request=request)
+    return settings_row

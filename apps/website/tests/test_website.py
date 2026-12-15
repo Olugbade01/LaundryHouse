@@ -4,7 +4,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from apps.audit.models import AuditLog
-from apps.core.testing.factories import make_owner, make_service, make_staff, make_user
+from apps.core.testing.factories import make_owner, make_price, make_staff, make_user
 from apps.website.models import SiteProfile
 
 
@@ -32,7 +32,7 @@ class PublicPagesTests(TestCase):
         self.assertContains(response, "https://wa.me/2348031234567")
 
     def test_prices_are_hidden_until_the_owner_turns_them_on(self):
-        make_service("Shirt", "500")
+        make_price("Shirt", "500")
         self.assertEqual(self.client.get(reverse("prices")).status_code, 404)
         SiteProfile.objects.update_or_create(pk=1, defaults={"show_prices": True})
         response = self.client.get(reverse("prices"))
@@ -41,7 +41,7 @@ class PublicPagesTests(TestCase):
 
     def test_inactive_services_are_not_listed(self):
         SiteProfile.objects.update_or_create(pk=1, defaults={"show_prices": True})
-        make_service("Old service", "100", active=False)
+        make_price("Old service", "100", active=False)
         self.assertNotContains(self.client.get(reverse("prices")), "Old service")
 
 

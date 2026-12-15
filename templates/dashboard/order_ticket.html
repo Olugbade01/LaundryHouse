@@ -16,11 +16,12 @@
     <thead><tr><th>Item</th><th class="text-end">Qty</th><th class="text-end">Total</th></tr></thead>
     <tbody>
       {% for item in items %}
-        <tr><td>{{ item.service.name }}{% if item.description %}<div class="small text-muted">{{ item.description }}</div>{% endif %}</td>
+        <tr><td>{{ item.name }}{% if item.description %}<div class="small text-muted">{{ item.description }}</div>{% endif %}</td>
             <td class="text-end">{{ item.quantity }}</td><td class="text-end">{{ item.line_total|naira }}</td></tr>
       {% endfor %}
     </tbody>
     <tfoot>
+      {% include "includes/order_charges_rows.html" with colspan=2 %}
       <tr><th colspan="2">Total</th><th class="text-end">{{ order.total|naira }}</th></tr>
       <tr><td colspan="2">Paid</td><td class="text-end">{{ order.net_paid|naira }}</td></tr>
       <tr><th colspan="2">Balance</th><th class="text-end">{{ order.balance|naira }}</th></tr>

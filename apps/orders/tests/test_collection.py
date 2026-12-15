@@ -6,7 +6,7 @@ from django.urls import reverse
 
 from apps.audit.models import AuditLog
 from apps.core.append_only import AppendOnlyError
-from apps.core.testing.factories import make_order, make_owner, make_service, make_staff, make_user
+from apps.core.testing.factories import make_order, make_owner, make_price, make_staff, make_user
 from apps.finance.services import record_payment
 from apps.orders import services
 from apps.orders.models import Collection, CollectionApproval, Order, OrderItem
@@ -19,8 +19,8 @@ class CollectionTestCase(TestCase):
         self.staff = make_staff()
         self.owner = make_owner()
         # 12 shirts (₦500) + 2 gowns (₦2,500) = ₦11,000
-        self.order = make_order(self.staff, items=[(make_service("Shirt", "500"), 12),
-                                                    (make_service("Gown", "2500"), 2)])
+        self.order = make_order(self.staff, items=[(make_price("Shirt", "500"), 12),
+                                                    (make_price("Gown", "2500"), 2)])
         self.shirts, self.gowns = self.order.items.all()
 
     def pay_all(self):
@@ -120,7 +120,7 @@ class BalanceRuleTests(CollectionTestCase):
 
     def test_approval_lapses_if_balance_goes_up(self):
         services.approve_collection(self.owner, self.order, "Pays later")
-        services.add_item(self.staff, self.order, service_id=make_service("Duvet", "4000").pk, quantity=1)
+        services.add_item(self.staff, self.order, price_id=make_price("Duvet", "4000").pk, quantity=1)
         with self.assertRaises(ValidationError):
             self.collect({self.shirts.pk: 1})
         self.assertIsNone(services.usable_approval(self.order))

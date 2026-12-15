@@ -18,7 +18,14 @@ def has_any_payment(order):
 
 
 def order_money(order):
-    """{'total', 'net_paid', 'balance'} for one order."""
-    total = order.get_total()
-    paid = net_paid(order)
-    return {"total": total, "net_paid": paid, "balance": total - paid}
+    """
+    The money breakdown for one order: items_total, express_charge, discount_total,
+    pickup_fee, delivery_fee, total, net_paid and balance.
+    """
+    from apps.orders.models import Order
+
+    money = Order.objects.with_total().values(
+        "items_total", "express_charge", "discount_total", "pickup_fee", "delivery_fee", "total").get(pk=order.pk)
+    money["net_paid"] = net_paid(order)
+    money["balance"] = money["total"] - money["net_paid"]
+    return money

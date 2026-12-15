@@ -37,7 +37,7 @@
       {% for item in item_forms %}
         <div class="border rounded p-2 mb-2">
           <div class="row g-2">
-            <div class="col-12 col-sm-6">{{ item.service|with_class:"form-select" }}{% for e in item.service.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+            <div class="col-12 col-sm-6">{{ item.price|with_class:"form-select" }}{% for e in item.price.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
             <div class="col-12 col-sm-6">{{ item.description|with_class:"form-control" }}</div>
             <div class="col-4"><label class="form-label small mb-0">Quantity</label>{{ item.quantity|with_class:"form-control" }}{% for e in item.quantity.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
             <div class="col-4"><label class="form-label small mb-0">Price each (₦)</label>{{ item.unit_price|with_class:"form-control" }}{% for e in item.unit_price.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
@@ -45,7 +45,7 @@
           </div>
         </div>
       {% endfor %}
-      <p class="small text-muted">If you need a service that isn't listed, <a href="{% url 'dashboard:service_new' %}" target="_blank">add it first</a>.</p>
+      <p class="small text-muted">If an item and service pair isn't listed, <a href="{% url 'dashboard:service_list' %}" target="_blank">add it to the price list first</a>.</p>
       <button class="btn btn-primary" type="submit">Import</button>
       <a class="btn btn-link" href="{% url 'importer:start' %}">Back</a>
     </form>

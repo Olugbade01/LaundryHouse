@@ -1,0 +1,11 @@
+{% load core_tags %}{% comment %}
+Table rows between the items and the total: items subtotal, express, discount, pickup, delivery.
+Only shown when there is something besides the items. Needs `order` from with_total()/with_balance().
+`colspan`: label width; `extra_cell`: add an empty last cell; `show_reason`: staff pages only.
+{% endcomment %}{% if order.express_charge or order.discount_total or order.pickup_fee or order.delivery_fee %}
+<tr><td colspan="{{ colspan }}">Items</td><td class="text-end">{{ order.items_total|naira }}</td>{% if extra_cell %}<td></td>{% endif %}</tr>
+{% if order.express_charge %}<tr><td colspan="{{ colspan }}">Express (+{{ order.express_percent|floatformat:"-2" }}%)</td><td class="text-end">{{ order.express_charge|naira }}</td>{% if extra_cell %}<td></td>{% endif %}</tr>{% endif %}
+{% if order.discount_total %}<tr><td colspan="{{ colspan }}">Discount{% if order.discount_percent %} ({{ order.discount_percent|floatformat:"-2" }}%){% endif %}{% if show_reason and order.discount_reason %}<div class="small text-muted">{{ order.discount_reason }}</div>{% endif %}</td><td class="text-end">-{{ order.discount_total|naira }}</td>{% if extra_cell %}<td></td>{% endif %}</tr>{% endif %}
+{% if order.pickup_fee %}<tr><td colspan="{{ colspan }}">Pickup</td><td class="text-end">{{ order.pickup_fee|naira }}</td>{% if extra_cell %}<td></td>{% endif %}</tr>{% endif %}
+{% if order.delivery_fee %}<tr><td colspan="{{ colspan }}">Delivery</td><td class="text-end">{{ order.delivery_fee|naira }}</td>{% if extra_cell %}<td></td>{% endif %}</tr>{% endif %}
+{% endif %}
