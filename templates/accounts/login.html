@@ -2,8 +2,8 @@
 {% block title %}Log in | {{ block.super }}{% endblock %}
 {% block content %}
 <div class="form-narrow">
-  <img class="auth-mark" src="{% static 'img/logo.svg' %}" alt="">
-  <h1 class="h3 mb-3">Log in</h1>
+  <img class="auth-mark" src="{% static 'img/photos/logo-photo.jpg' %}" alt="{{ BUSINESS_NAME }}">
+  <h1 class="h3 mb-3 text-center">Log in</h1>
   <form method="post">{% csrf_token %}
     {% include "includes/form_fields.html" %}
     <input type="hidden" name="next" value="{{ next }}">

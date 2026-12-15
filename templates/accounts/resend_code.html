@@ -2,7 +2,7 @@
 {% block title %}New code | {{ block.super }}{% endblock %}
 {% block content %}
 <div class="form-narrow">
-  <img class="auth-mark" src="{% static 'img/logo.svg' %}" alt="">
+  <img class="auth-mark" src="{% static 'img/photos/logo-photo.jpg' %}" alt="{{ BUSINESS_NAME }}">
   <h1 class="h3 mb-3">Send a new code</h1>
   <form method="post">{% csrf_token %}
     {% include "includes/form_fields.html" %}

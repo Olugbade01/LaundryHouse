@@ -2,7 +2,7 @@
 {% block title %}Verify your email | {{ block.super }}{% endblock %}
 {% block content %}
 <div class="form-narrow">
-  <img class="auth-mark" src="{% static 'img/logo.svg' %}" alt="">
+  <img class="auth-mark" src="{% static 'img/photos/logo-photo.jpg' %}" alt="{{ BUSINESS_NAME }}">
   <h1 class="h3 mb-3">Verify your email</h1>
   <p>Enter the 6-digit code we emailed you. It expires after 15 minutes.</p>
   <form method="post">{% csrf_token %}
