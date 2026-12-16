@@ -1,0 +1,174 @@
+{% extends "base.html" %}{% load static core_tags %}
+{% block title %}{{ service.name }} | Services &amp; Pricing | {{ block.super }}{% endblock %}
+{% block meta_description %}{{ service.name }} pricing at {{ BUSINESS_NAME }}. Per-item prices, receipted every payment.{% endblock %}
+{% block content %}
+
+{# ------------------------------------------------------------------ BREADCRUMB #}
+<nav aria-label="breadcrumb" class="mb-4">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'prices' %}">Services &amp; Pricing</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ service.name }}</li>
+  </ol>
+</nav>
+
+{# ------------------------------------------------------------------ HERO ROW #}
+<div class="sd-hero mb-5">
+  {% if detail.photo %}
+  <div class="sd-hero-img">
+    <img src="{% static detail.photo %}" alt="{{ detail.photo_alt }}">
+  </div>
+  {% endif %}
+  <div class="sd-hero-body">
+    <span class="feature-badge feature-badge-blue mb-3">{{ service.name }}</span>
+    <h1 class="sd-title">{{ service.name }}</h1>
+    {% if detail.intro %}
+      <p class="sd-intro">{{ detail.intro }}</p>
+    {% endif %}
+    {% if detail.description %}
+      <p class="sd-desc">{{ detail.description }}</p>
+    {% endif %}
+    {% if detail.services_list %}
+      <p class="sd-desc">{{ detail.services_list }}</p>
+    {% endif %}
+    {% if detail.highlights %}
+    <ul class="sd-highlights">
+      {% for point in detail.highlights %}
+      <li>
+        <span class="stat-icon teal" style="width:1.6rem;height:1.6rem;border-radius:.45rem;flex-shrink:0">{% icon "check" 14 %}</span>
+        <span>{{ point }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    <div class="d-flex flex-wrap gap-2 mt-4">
+      {% if not user.is_authenticated %}
+        <a class="btn btn-primary" href="{% url 'register' %}">{% icon "user" %}Create a free account</a>
+      {% endif %}
+      <a class="btn btn-outline-primary" href="{% url 'portal:track' %}">{% icon "search" %}Track an order</a>
+    </div>
+  </div>
+</div>
+
+{# ------------------------------------------------------------------ PRICE TABLE #}
+<div class="mb-5">
+  <h2 class="pricing-section-title mb-1">{{ service.name }} — price list</h2>
+  <p class="text-muted mb-4">All prices are per item. The price shown is what you pay — no hidden fees.</p>
+
+  {% if prices %}
+  <div class="sd-price-grid">
+    {% for price in prices %}
+    <div class="sd-price-card">
+      <div class="sd-price-item">{{ price.item_type.name }}</div>
+      <div class="sd-price-amount">{{ price.current_price|naira }}</div>
+      <div class="sd-price-unit">per item</div>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="small text-muted mt-3">Prices may change. The price on your drop-off ticket is what you pay.</p>
+
+  {% else %}
+  <div class="pricing-empty">
+    <span class="stat-icon teal mx-auto mb-3" style="width:3rem;height:3rem;border-radius:1rem;">{% icon "tag" 22 %}</span>
+    <h3 class="h5 mb-2">Prices coming soon</h3>
+    <p class="text-muted mb-3">Ask us in the shop or send a message for today's prices.</p>
+    {% if site.whatsapp %}
+      <a class="btn btn-primary" href="{{ site.whatsapp_link }}" target="_blank" rel="noopener">{% icon "chat" %}Ask on WhatsApp</a>
+    {% elif site.phone %}
+      <a class="btn btn-primary" href="tel:{{ site.phone }}">{% icon "phone" %}Call us</a>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+{# ------------------------------------------------------------------ HOW IT WORKS #}
+<section class="sd-how mb-5">
+  <h2 class="pricing-section-title mb-4">How it works</h2>
+  <div class="row g-3">
+    {% if detail.how_it_works %}
+      {% for step in detail.how_it_works %}
+      <div class="col-6 col-md-3">
+        <div class="sd-step">
+          <span class="step-num mb-3">{{ step.num }}</span>
+          <h3 class="sd-step-title">{{ step.title }}</h3>
+          <p class="sd-step-desc">{{ step.body }}</p>
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="col-6 col-md-3">
+        <div class="sd-step">
+          <span class="step-num mb-3">1</span>
+          <h3 class="sd-step-title">Drop off</h3>
+          <p class="sd-step-desc">Bring your items to the shop. We count them and hand you a ticket with your order number.</p>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="sd-step">
+          <span class="step-num mb-3">2</span>
+          <h3 class="sd-step-title">We clean</h3>
+          <p class="sd-step-desc">Your {{ service.name|lower }} is handled with proper care and updated to Ready when done.</p>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="sd-step">
+          <span class="step-num mb-3">3</span>
+          <h3 class="sd-step-title">Pay</h3>
+          <p class="sd-step-desc">Pay by cash, POS or bank transfer. We issue a numbered receipt every time.</p>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="sd-step">
+          <span class="step-num mb-3">4</span>
+          <h3 class="sd-step-title">Collect</h3>
+          <p class="sd-step-desc">Get notified when your order is ready. Items are handed over once the balance is settled.</p>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+  {% if detail.closing %}
+  <p class="sd-closing mt-4">{{ detail.closing }}</p>
+  {% endif %}
+</section>
+
+{# ------------------------------------------------------------------ ALSO AVAILABLE #}
+{% if other_services %}
+<section class="mb-5">
+  <h2 class="pricing-section-title mb-4">Also available</h2>
+  <div class="row g-3">
+    {% for s in other_services %}
+    <div class="col-12 col-sm-6 col-md-4">
+      <a class="sd-other-card" href="{% url 'service_detail' s.slug %}">
+        <span class="sd-other-name">{{ s.name }}</span>
+        <span class="sd-other-arrow">{% icon "arrow" 18 %}</span>
+      </a>
+    </div>
+    {% endfor %}
+    <div class="col-12 col-sm-6 col-md-4">
+      <a class="sd-other-card sd-other-card-all" href="{% url 'prices' %}">
+        <span class="sd-other-name">View full price list</span>
+        <span class="sd-other-arrow">{% icon "arrow" 18 %}</span>
+      </a>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{# ------------------------------------------------------------------ CONTACT STRIP #}
+{% if site.phone or site.whatsapp or site.email %}
+<div class="pricing-contact-strip mb-2">
+  <span class="pricing-contact-label">Questions about {{ service.name|lower }}?</span>
+  <div class="d-flex flex-wrap gap-2">
+    {% if site.whatsapp %}
+      <a class="btn btn-sm btn-outline-primary" href="{{ site.whatsapp_link }}" target="_blank" rel="noopener">{% icon "chat" 16 %}WhatsApp</a>
+    {% endif %}
+    {% if site.phone %}
+      <a class="btn btn-sm btn-outline-primary" href="tel:{{ site.phone }}">{% icon "phone" 16 %}{{ site.phone|phone_display }}</a>
+    {% endif %}
+    {% if site.email %}
+      <a class="btn btn-sm btn-outline-primary" href="mailto:{{ site.email }}">{% icon "mail" 16 %}Email</a>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}

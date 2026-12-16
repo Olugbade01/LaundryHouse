@@ -61,6 +61,17 @@ ICONS = {
     "arrow": "M5 12h14M13 6l6 6-6 6",
     "alert": "M12 3l10 18H2zM12 10v4M12 17h.01",
     "box": "M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10",
+    "instagram": "M8 3h8a5 5 0 0 1 5 5v8a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM17.5 6.5h.01",
+    "iron":        "M3 17h18M5 17V9h8l4 4v4M9 9v4",
+    "hanger":      "M12 3a2 2 0 0 1 1 3.73V8l8 9H3l8-9V6.73A2 2 0 0 1 12 3z",
+    "sparkles":    "M9 2l1.5 4.5L15 8l-4.5 1.5L9 14l-1.5-4.5L3 8l4.5-1.5zM18 14l.75 2.25L21 17l-2.25.75L18 20l-.75-2.25L15 17l2.25-.75z",
+    "drop":        "M12 3C8 8 5 11.5 5 15a7 7 0 0 0 14 0c0-3.5-3-7-7-12z",
+    "scissors":    "M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM20 4L8.12 15.88M14.47 14.48L20 20M8.12 8.12 12 12",
+    "layers":      "M2 17l10 5 10-5M2 12l10 5 10-5M12 2L2 7l10 5 10-5-10-5z",
+    "truck":       "M1 3h15v13H1zM16 8h4l3 3v5h-7V8zM5 19a2 2 0 1 0 4 0 2 2 0 0 0-4 0zM17 19a2 2 0 1 0 4 0 2 2 0 0 0-4 0z",
+    "star":        "M12 2l3 6.5 7 1-5 4.9 1.2 7L12 18l-6.2 3.4L7 14.4 2 9.5l7-1z",
+    "zap":         "M13 2L3 14h9l-1 8 10-12h-9l1-8z",
+    "wind":        "M9.59 4.59A2 2 0 1 1 11 8H2M12.59 19.41A2 2 0 1 0 14 16H2M17.73 7.73A2.5 2.5 0 1 1 19.5 12H2",
 }
 
 
@@ -85,3 +96,11 @@ def status_class(status):
 def startswith(value, prefix):
     """{% if request.resolver_match.view_name|startswith:"dashboard:order" %} for menu highlighting."""
     return str(value or "").startswith(prefix)
+
+
+@register.filter
+def dict_get(d, key):
+    """{{ my_dict|dict_get:key }} — look up a key in a dict in a template."""
+    if isinstance(d, dict):
+        return d.get(key)
+    return None

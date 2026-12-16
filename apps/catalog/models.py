@@ -2,8 +2,8 @@
 The price list is two lists and a price for each pair (owner's decision, 2026-12-12):
 
     ItemType  e.g. Shirt, Trouser, Duvet
-    Service   e.g. Wash and iron, Dry cleaning, Ironing only
-    Price     one row per (item type, service) the shop offers, e.g. Shirt + Dry cleaning = ₦800
+    Service   e.g. Ironing Only, Dry Cleaning, Stain Removal
+    Price     one row per (item type, service) the shop offers, e.g. Shirt + Dry Cleaning = ₦800
 
 Only the owner changes any of these (catalog/services.py), and every price ever set is in PriceChange.
 """
@@ -32,9 +32,13 @@ class ItemType(models.Model):
 class Service(models.Model):
     name = models.CharField(max_length=100, unique=True)
     is_active = models.BooleanField(default=True, help_text="Inactive services can't be added to new orders.")
+    display_order = models.PositiveIntegerField(
+        default=0,
+        help_text="Order in which this service appears on the public website. Lower numbers come first. 0 = end of list.",
+    )
 
     class Meta:
-        ordering = ["name"]
+        ordering = ["display_order", "name"]
 
     def __str__(self):
         return self.name

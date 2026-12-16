@@ -4,11 +4,7 @@
 
 {# ------------------------------------------------------------------ HERO #}
 <section class="hero mb-0">
-  <div class="hero-bg">
-    <video autoplay muted loop playsinline aria-hidden="true">
-      <source src="{% static 'video/washing_machine.mp4' %}" type="video/mp4">
-    </video>
-  </div>
+  <div class="hero-bg"></div>
   <div class="hero-content w-100">
     <div class="row g-4 align-items-center">
       <div class="col-12 col-lg-7">
@@ -55,20 +51,20 @@
 {% endif %}
 
 {# ------------------------------------------------------------------ FEATURE: MACHINES #}
-<section class="section-band band-soft">
+<section class="section-band band-dark">
   <div class="container">
     <div class="row g-4 align-items-center">
       <div class="col-12 col-md-6">
         <img src="{% static 'img/photos/washing_machines.jpg' %}" alt="Industrial washing machines at {{ BUSINESS_NAME }}" class="feature-photo">
       </div>
       <div class="col-12 col-md-6">
-        <span class="badge text-bg-secondary mb-2" style="background:var(--lh-blue-soft)!important;color:var(--lh-blue)!important;font-size:.82rem;">Our equipment</span>
-        <h2 class="mb-3">Industrial-grade machines for every load</h2>
-        <p class="text-muted mb-3">From everyday shirts to heavy duvets, our machines handle it all. Clothes come back clean, fresh-smelling, and ready to wear.</p>
+        <span class="feature-badge feature-badge-teal">Our equipment</span>
+        <h2 class="feature-heading mb-3" style="color:#fff;">Industrial-grade machines for every load</h2>
+        <p class="mb-3" style="color:#c8d8e4;font-size:1.05rem;line-height:1.7;">From everyday shirts to heavy duvets, our machines handle it all. Clothes come back clean, fresh-smelling, and ready to wear.</p>
         <ul class="list-unstyled">
-          <li class="mb-2 d-flex gap-2 align-items-start"><span class="stat-icon teal" style="width:1.8rem;height:1.8rem;border-radius:.5rem;flex-shrink:0">{% icon "check" 16 %}</span><span>Separate washes for lights and darks</span></li>
-          <li class="mb-2 d-flex gap-2 align-items-start"><span class="stat-icon teal" style="width:1.8rem;height:1.8rem;border-radius:.5rem;flex-shrink:0">{% icon "check" 16 %}</span><span>Proper care for delicate fabrics</span></li>
-          <li class="d-flex gap-2 align-items-start"><span class="stat-icon teal" style="width:1.8rem;height:1.8rem;border-radius:.5rem;flex-shrink:0">{% icon "check" 16 %}</span><span>Quick turnaround without cutting corners</span></li>
+          <li class="mb-2 d-flex gap-2 align-items-start"><span class="stat-icon teal" style="width:1.8rem;height:1.8rem;border-radius:.5rem;flex-shrink:0">{% icon "check" 16 %}</span><span style="color:#e2eef5;">Separate washes for lights and darks</span></li>
+          <li class="mb-2 d-flex gap-2 align-items-start"><span class="stat-icon teal" style="width:1.8rem;height:1.8rem;border-radius:.5rem;flex-shrink:0">{% icon "check" 16 %}</span><span style="color:#e2eef5;">Proper care for delicate fabrics</span></li>
+          <li class="d-flex gap-2 align-items-start"><span class="stat-icon teal" style="width:1.8rem;height:1.8rem;border-radius:.5rem;flex-shrink:0">{% icon "check" 16 %}</span><span style="color:#e2eef5;">Quick turnaround without cutting corners</span></li>
         </ul>
       </div>
     </div>
@@ -119,9 +115,9 @@
         <img src="{% static 'img/photos/ready_suits.jpg' %}" alt="Cleaned and pressed suits ready for collection" class="feature-photo">
       </div>
       <div class="col-12 col-md-6">
-        <span class="badge mb-2" style="background:var(--lh-teal-soft);color:var(--lh-teal);font-size:.82rem;">Finishing</span>
-        <h2 class="mb-3">Pressed and ready to wear</h2>
-        <p class="text-muted mb-3">Suits, shirts, and smart wear returned properly pressed — looking like they just came from the cleaners, because they did.</p>
+        <span class="feature-badge feature-badge-teal">Finishing</span>
+        <h2 class="feature-heading mb-3">Pressed and ready to wear</h2>
+        <p class="feature-body mb-3">Suits, shirts, and smart wear returned properly pressed — looking like they just came from the cleaners, because they did.</p>
         {% if site.show_prices %}
           <a class="btn btn-primary" href="{% url 'prices' %}">{% icon "tag" 18 %}View our prices</a>
         {% endif %}
@@ -171,9 +167,9 @@
         <img src="{% static 'img/photos/white_duvet.jpg' %}" alt="Freshly cleaned white duvet" class="feature-photo">
       </div>
       <div class="col-12 col-md-6">
-        <span class="badge mb-2" style="background:var(--lh-sun-soft);color:#8a5a00;font-size:.82rem;">Bedding</span>
-        <h2 class="mb-3">Duvets, pillows &amp; bedding done right</h2>
-        <p class="text-muted mb-3">Bulky bedding that won't fit in a home machine is no problem. We wash and return it fresh, hygienic, and properly dried.</p>
+        <span class="feature-badge feature-badge-sun">Bedding</span>
+        <h2 class="feature-heading mb-3">Duvets, pillows &amp; bedding done right</h2>
+        <p class="feature-body mb-3">Bulky bedding that won't fit in a home machine is no problem. We wash and return it fresh, hygienic, and properly dried.</p>
         <a class="btn btn-outline-primary" href="{% url 'about' %}">{% icon "sparkle" 18 %}Learn more about us</a>
       </div>
     </div>
@@ -211,7 +207,7 @@
 </section>
 
 {# ------------------------------------------------------------------ VISIT #}
-{% if site.address or site.hours_lines or site.phone or site.whatsapp or site.email %}
+{% if site.address or site.hours_lines or site.phone or site.whatsapp or site.email or site.instagram %}
 <section class="section-band band-soft">
   <div class="container">
     <div class="text-center mb-4">

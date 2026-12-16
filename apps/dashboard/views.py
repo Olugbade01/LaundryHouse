@@ -533,7 +533,25 @@ def item_type_edit(request, item_type_id):
 
 @owner_required
 def service_edit(request, service_id):
-    return _name_edit(request, get_object_or_404(Service, pk=service_id), catalog.update_service, "Service")
+    obj = get_object_or_404(Service, pk=service_id)
+    form = forms.NameEditForm(request.POST or None,
+                              initial={"name": obj.name, "is_active": obj.is_active,
+                                       "display_order": obj.display_order})
+    if request.method == "POST" and form.is_valid():
+        try:
+            catalog.update_service(request.user, obj, request=request,
+                                   name=form.cleaned_data["name"],
+                                   is_active=form.cleaned_data["is_active"])
+            if form.cleaned_data.get("display_order") is not None:
+                catalog.set_service_display_order(request.user, obj,
+                                                  form.cleaned_data["display_order"],
+                                                  request=request)
+        except ValidationError as exc:
+            form.add_error(None, _errors(exc))
+        else:
+            messages.success(request, "Service saved.")
+            return redirect("dashboard:service_list")
+    return render(request, "dashboard/name_edit.html", {"obj": obj, "kind": "Service", "form": form})
 
 
 @owner_required

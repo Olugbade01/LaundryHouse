@@ -28,7 +28,7 @@ def make_staff(email="staff@example.com"):
     return make_user(email, group=STAFF, name="Staff Person")
 
 
-def make_price(name="Shirt", price="500.00", active=True, service="Wash and iron"):
+def make_price(name="Shirt", price="500.00", active=True, service="Ironing Only"):
     """
     A price for the pair (item type `name`, `service`). Reuses the pair if it exists.
     `active=False` makes the price unavailable for new orders.

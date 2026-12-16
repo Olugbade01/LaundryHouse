@@ -181,6 +181,11 @@ class NameForm(forms.Form):
 class NameEditForm(forms.Form):
     name = forms.CharField(max_length=100)
     is_active = forms.BooleanField(required=False, label="Available for new orders")
+    display_order = forms.IntegerField(
+        required=False, min_value=0, label="Display order (website tab position)",
+        help_text="Lower numbers appear first. Leave blank to keep the current value.",
+        widget=forms.NumberInput(attrs={"min": "0"}),
+    )
 
 
 class PriceAddForm(forms.Form):

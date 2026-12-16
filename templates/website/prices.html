@@ -1,18 +1,113 @@
-{% extends "base.html" %}{% load core_tags %}
-{% block title %}Services and prices | {{ block.super }}{% endblock %}
-{% block meta_description %}Services and prices at {{ BUSINESS_NAME }}{% endblock %}
+{% extends "base.html" %}{% load static core_tags %}
+{% block title %}{% if selected %}{{ selected.name }} | {% endif %}Services &amp; Pricing | {{ block.super }}{% endblock %}
+{% block meta_description %}{% if content.intro %}{{ content.intro }}{% else %}Services and pricing at {{ BUSINESS_NAME }}. Per-item pricing, receipted every time.{% endif %}{% endblock %}
 {% block content %}
-<div class="mx-auto" style="max-width: 42rem">
-  <div class="page-head"><h1 class="h3">Services and prices</h1><span class="small text-muted">Prices are per item.</span></div>
-  {% for category, services in groups %}
-    <h2 class="section-title">{{ category }}</h2>
-    <div class="card">
-      {% for s in services %}
-        <div class="price-row"><span>{{ s.name }}</span><span class="price">{{ s.current_price|naira }}</span></div>
-      {% endfor %}
-    </div>
-  {% empty %}
-    <p class="text-muted">Our price list is coming soon. Please ask at the shop.</p>
-  {% endfor %}
+
+{# ------------------------------------------------------------------ TAB BAR #}
+{% if services %}
+<div class="sv-bar-wrap" role="tablist" aria-label="Services">
+  <div class="sv-bar" id="service-tabs">
+    {% for s in services %}
+    <a class="sv-tab{% if s.slug == selected.slug %} sv-tab--active{% endif %}"
+       href="{% url 'service_detail' s.slug %}"
+       role="tab"
+       aria-selected="{% if s.slug == selected.slug %}true{% else %}false{% endif %}"
+       data-slug="{{ s.slug }}">
+      {% icon s.tab_icon 18 "sv-tab-icon" %}
+      <span class="sv-tab-label">{{ s.name }}</span>
+    </a>
+    {% endfor %}
+  </div>
 </div>
+{% endif %}
+
+{# ------------------------------------------------------------------ SWAPPABLE PANEL #}
+<div class="sv-panel" id="tab-panel" role="tabpanel" aria-live="polite" aria-atomic="true" tabindex="-1">
+  {% if selected %}
+    {% include "website/prices_panel.html" %}
+  {% else %}
+    <div class="sv-empty">
+      <p class="text-muted">No services are listed yet. <a href="{% url 'contact' %}">Contact us</a> to find out more.</p>
+    </div>
+  {% endif %}
+</div>
+
+{# ------------------------------------------------------------------ HOW IT WORKS #}
+<section class="sv-section" id="how-it-works">
+  <h2 class="sv-section-title">How it works</h2>
+  <div class="sv-steps">
+    <div class="sv-step">
+      <span class="sv-step-num">1</span>
+      <h3 class="sv-step-title">Drop off</h3>
+      <p class="sv-step-desc">Bring your items to us in GRA, Ilorin. Every piece is counted and confirmed with you before we start.</p>
+    </div>
+    <div class="sv-step">
+      <span class="sv-step-num">2</span>
+      <h3 class="sv-step-title">We clean it</h3>
+      <p class="sv-step-desc">Your laundry is washed, pressed or dry-cleaned using modern machines and appropriate products.</p>
+    </div>
+    <div class="sv-step">
+      <span class="sv-step-num">3</span>
+      <h3 class="sv-step-title">Pay</h3>
+      <p class="sv-step-desc">Pay by cash, POS or bank transfer — in full or in parts. A numbered receipt every time.</p>
+    </div>
+    <div class="sv-step">
+      <span class="sv-step-num">4</span>
+      <h3 class="sv-step-title">Collect</h3>
+      <p class="sv-step-desc">We notify you when your order is ready. Every item is checked with you again when you collect.</p>
+    </div>
+  </div>
+</section>
+
+{# ------------------------------------------------------------------ PAYMENT #}
+<section class="sv-section sv-payment" id="payment">
+  <h2 class="sv-section-title">Payment</h2>
+  <p class="sv-section-sub">We accept cash, bank transfer and POS. Pay in full or in parts — we keep track of what has been paid and what is outstanding, and issue a numbered receipt every time.</p>
+  <div class="sv-payment-row">
+    <div class="sv-payment-pill">{% icon "wallet" 18 %}<span>Cash</span></div>
+    <div class="sv-payment-pill">{% icon "receipt" 18 %}<span>POS</span></div>
+    <div class="sv-payment-pill">{% icon "globe" 18 %}<span>Bank transfer</span></div>
+    <div class="sv-payment-pill">{% icon "check" 18 %}<span>Pay in parts</span></div>
+  </div>
+</section>
+
+{# ------------------------------------------------------------------ TRUST #}
+<section class="sv-section sv-trust">
+  <div class="sv-trust-row">
+    <div class="sv-trust-item">
+      <span class="sv-trust-icon">{% icon "receipt" 20 %}</span>
+      <div class="sv-trust-label">Receipted</div>
+      <div class="sv-trust-val">Every payment</div>
+    </div>
+    <div class="sv-trust-item">
+      <span class="sv-trust-icon">{% icon "tag" 20 %}</span>
+      <div class="sv-trust-label">Pricing</div>
+      <div class="sv-trust-val">Per item</div>
+    </div>
+    <div class="sv-trust-item">
+      <span class="sv-trust-icon">{% icon "wallet" 20 %}</span>
+      <div class="sv-trust-label">Payment</div>
+      <div class="sv-trust-val">Cash, POS, transfer</div>
+    </div>
+    <div class="sv-trust-item">
+      <span class="sv-trust-icon">{% icon "search" 20 %}</span>
+      <div class="sv-trust-label">Tracking</div>
+      <div class="sv-trust-val">Online, any time</div>
+    </div>
+  </div>
+</section>
+
+{# ------------------------------------------------------------------ CONTACT #}
+{% if site.phone or site.whatsapp or site.email %}
+<div class="sv-contact-strip">
+  <span class="sv-contact-label">Questions about pricing?</span>
+  <div class="sv-contact-links">
+    {% if site.whatsapp %}<a class="sv-contact-btn" href="{{ site.whatsapp_link }}" target="_blank" rel="noopener">{% icon "chat" 15 %}WhatsApp</a>{% endif %}
+    {% if site.phone %}<a class="sv-contact-btn" href="tel:{{ site.phone }}">{% icon "phone" 15 %}{{ site.phone|phone_display }}</a>{% endif %}
+    {% if site.email %}<a class="sv-contact-btn" href="mailto:{{ site.email }}">{% icon "mail" 15 %}Email</a>{% endif %}
+    <a class="sv-contact-btn" href="{% url 'contact' %}">{% icon "pin" 15 %}Find us</a>
+  </div>
+</div>
+{% endif %}
+
 {% endblock %}

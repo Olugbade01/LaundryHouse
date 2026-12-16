@@ -1,5 +1,5 @@
 {% load core_tags %}{# Address, hours and contact from the owner's website details. Blank fields are skipped. #}
-<div class="row g-3">
+<div class="row g-3 mb-4">
   {% if site.address %}
   <div class="col-12 col-md-4"><div class="card h-100"><div class="card-body info-tile">
     <span class="stat-icon blue">{% icon "pin" %}</span>
@@ -19,7 +19,7 @@
     </div>
   </div></div></div>
   {% endif %}
-  {% if site.phone or site.whatsapp or site.email %}
+  {% if site.phone or site.whatsapp or site.email or site.instagram %}
   <div class="col-12 col-md-4"><div class="card h-100"><div class="card-body info-tile">
     <span class="stat-icon sun">{% icon "phone" %}</span>
     <div>
@@ -28,8 +28,25 @@
         {% if site.phone %}<li>Phone: <a href="tel:{{ site.phone }}">{{ site.phone|phone_display }}</a></li>{% endif %}
         {% if site.whatsapp %}<li>WhatsApp: <a href="{{ site.whatsapp_link }}" target="_blank" rel="noopener">{{ site.whatsapp|phone_display }}</a></li>{% endif %}
         {% if site.email %}<li>Email: <a href="mailto:{{ site.email }}">{{ site.email }}</a></li>{% endif %}
+        {% if site.instagram %}<li>{% icon "instagram" 16 %} <a href="{{ site.instagram_url }}" target="_blank" rel="noopener">@{{ site.instagram }}</a></li>{% endif %}
       </ul>
     </div>
   </div></div></div>
+  {% endif %}
+</div>
+
+{# Embedded map — always shown since coordinates are hardcoded #}
+<div class="visit-map">
+  <iframe
+    src="{{ site.map_embed_url }}"
+    title="Map showing the location of {{ BUSINESS_NAME }}"
+    allowfullscreen
+    loading="lazy"
+    referrerpolicy="no-referrer-when-downgrade">
+  </iframe>
+  {% if site.map_url %}
+  <a class="visit-map-link" href="{{ site.map_url }}" target="_blank" rel="noopener">
+    {% icon "pin" 16 %} Open in Google Maps
+  </a>
   {% endif %}
 </div>

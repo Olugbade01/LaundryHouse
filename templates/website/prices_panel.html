@@ -1,0 +1,91 @@
+{% load static core_tags %}
+{#
+  Swappable content panel.
+  Returned as a full fragment for XHR tab switches; also included inline on full page loads.
+#}
+<div class="sv-panel-inner"
+     data-page-title="{{ selected.name }} | Services &amp; Pricing | Adewumi LaundryHouse"
+     data-meta-description="{{ content.intro|default:selected.name }} at Adewumi LaundryHouse.">
+
+  {# ---- Service heading ---- #}
+  <h1 class="sv-service-title">{{ selected.name }}</h1>
+
+  {# ---- Two-column body: description left, photo right ---- #}
+  <div class="sv-body">
+
+    <div class="sv-body-text">
+      {% if content.intro %}
+        <p class="sv-lead">{{ content.intro }}</p>
+      {% endif %}
+      {% if content.description %}
+        <p class="sv-desc">{{ content.description }}</p>
+      {% endif %}
+      {% if content.services_list %}
+        <p class="sv-desc">{{ content.services_list }}</p>
+      {% endif %}
+
+      {# ---- Action bar (Pickup) ---- #}
+      <div class="sv-action-bar" role="group" aria-label="Request a pickup">
+        <div class="sv-action-fields">
+          <div class="sv-action-field">
+            <span class="sv-action-field-label">Pickup</span>
+            <span class="sv-action-field-val">Mon – Sat, 8 am – 6 pm</span>
+          </div>
+          <div class="sv-action-divider" aria-hidden="true"></div>
+          <div class="sv-action-field">
+            <span class="sv-action-field-label">Where</span>
+            <span class="sv-action-field-val">GRA, Ilorin</span>
+          </div>
+        </div>
+        {% if site.whatsapp %}
+        <a class="sv-action-btn" href="{{ site.whatsapp_link }}" target="_blank" rel="noopener" aria-label="Request a pickup on WhatsApp">
+          {% icon "arrow" 20 %}
+        </a>
+        {% elif site.phone %}
+        <a class="sv-action-btn" href="tel:{{ site.phone }}" aria-label="Call to request a pickup">
+          {% icon "arrow" 20 %}
+        </a>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="sv-body-photo">
+      {% if content.photo %}
+        <img src="{% static content.photo %}" alt="{{ content.photo_alt }}" class="sv-photo">
+      {% else %}
+        <div class="sv-photo sv-photo-placeholder">
+          {% icon "shirt" 48 %}
+          <span>Photo coming soon</span>
+        </div>
+      {% endif %}
+    </div>
+
+  </div>{# /.sv-body #}
+
+  {# ---- Pricing card ---- #}
+  <div class="sv-pricing">
+    <h2 class="sv-pricing-title">Pricing</h2>
+    <div class="sv-pricing-card">
+      {% if prices %}
+        {% for price in prices %}
+        <div class="sv-price-row">
+          <span class="sv-price-name">{{ price.item_type.name }}</span>
+          <span class="sv-price-amount">{{ price.current_price|naira }}</span>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div class="sv-price-row sv-price-empty">
+          <span class="sv-price-name text-muted">Ask us for a price</span>
+          <span class="sv-price-contact">
+            {% if site.whatsapp %}<a href="{{ site.whatsapp_link }}" target="_blank" rel="noopener">{% icon "chat" 15 %}WhatsApp</a>{% endif %}
+            {% if site.phone %}<a href="tel:{{ site.phone }}">{% icon "phone" 15 %}Call</a>{% endif %}
+          </span>
+        </div>
+      {% endif %}
+    </div>
+    {% if prices %}
+    <p class="sv-pricing-note">Prices may change. The price on your drop-off ticket is what you pay.</p>
+    {% endif %}
+  </div>
+
+</div>{# /.sv-panel-inner #}

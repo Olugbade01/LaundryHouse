@@ -3,7 +3,7 @@
 from decimal import Decimal, InvalidOperation
 
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
+from django.db import models, transaction
 from django.utils import timezone
 
 from apps.audit.services import record
@@ -72,13 +72,31 @@ def update_item_type(user, item_type, *, name, is_active, request=None):
 
 @transaction.atomic
 def create_service(user, *, name, request=None):
-    """Owner only, e.g. "Dry cleaning"."""
-    return _create_named(Service, "service.create", user, name, request)
+    """Owner only, e.g. "Dry cleaning". New services go to the end of the display order."""
+    _require_price_permission(user)
+    name = _clean_name(name, Service)
+    max_order = Service.objects.aggregate(m=models.Max("display_order"))["m"] or 0
+    obj = Service.objects.create(name=name, display_order=max_order + 1)
+    record("service.create", actor=user, obj=obj, details={"name": obj.name}, request=request)
+    return obj
 
 
 @transaction.atomic
 def update_service(user, service, *, name, is_active, request=None):
     return _update_named(service, "service.update", user, name, is_active, request)
+
+
+@transaction.atomic
+def set_service_display_order(user, service, display_order, request=None):
+    """Owner only. Set the display position of a service on the public website."""
+    _require_price_permission(user)
+    service = Service.objects.select_for_update().get(pk=service.pk)
+    old = service.display_order
+    service.display_order = int(display_order)
+    service.save(update_fields=["display_order"])
+    record("service.display_order", actor=user, obj=service,
+           details={"old": old, "new": service.display_order}, request=request)
+    return service
 
 
 # ---------- Prices for each pair ----------

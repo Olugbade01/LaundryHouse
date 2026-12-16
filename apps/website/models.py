@@ -41,5 +41,14 @@ class SiteProfile(models.Model):
         return f"https://instagram.com/{self.instagram}" if self.instagram else ""
 
     @property
+    def map_embed_url(self):
+        """No-API-key Google Maps embed URL using the shop's coordinates."""
+        return (
+            "https://maps.google.com/maps"
+            "?q=8.480066,4.575348"
+            "&z=16&output=embed"
+        )
+
+    @property
     def hours_lines(self):
         return [line.strip() for line in self.opening_hours.splitlines() if line.strip()]
