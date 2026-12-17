@@ -261,7 +261,10 @@ if env("EMAIL_HOST", default=""):
                 "port": env.int("EMAIL_PORT", default=587),
                 "username": env("EMAIL_HOST_USER"),
                 "password": env("EMAIL_HOST_PASSWORD"),
-                "use_tls": True,
+                # Port 465 uses SSL directly; port 587 uses STARTTLS.
+                # Render's free plan blocks 587; use 465 with use_ssl instead.
+                "use_tls": env.int("EMAIL_PORT", default=587) == 587,
+                "use_ssl": env.int("EMAIL_PORT", default=587) == 465,
                 "timeout": 15,
             },
         },
