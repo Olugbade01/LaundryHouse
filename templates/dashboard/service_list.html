@@ -1,21 +1,118 @@
 {% extends "base.html" %}{% load core_tags %}
-{% block title %}Services | {{ block.super }}{% endblock %}
+{% block title %}Price list | {{ block.super }}{% endblock %}
 {% block content %}
 <div class="page-head">
-  <h1 class="h3 mb-0">Services and prices</h1>
-  {% if is_owner %}<a class="btn btn-primary" href="{% url 'dashboard:service_new' %}">Add service</a>{% endif %}
+  <div>
+    <h1 class="h3 mb-0">Price list</h1>
+    <div class="small text-muted">One price for each item and service pair. {% if is_owner %}Only you can change it.{% else %}Only the owner can change it.{% endif %}</div>
+  </div>
 </div>
-<div class="list-group">
-  {% for service in services %}
-    {% if is_owner %}<a class="list-group-item list-group-item-action" href="{% url 'dashboard:service_edit' service.pk %}">{% else %}<div class="list-group-item">{% endif %}
-      <div class="d-flex justify-content-between">
-        <span>{{ service.name }}{% if not service.is_active %} <span class="badge text-bg-secondary">not available</span>{% endif %}</span>
-        <strong>{{ service.current_price|naira }}</strong>
-      </div>
-      {% if service.category %}<div class="small text-muted">{{ service.category }}</div>{% endif %}
-    {% if is_owner %}</a>{% else %}</div>{% endif %}
-  {% empty %}
-    <p class="text-muted">No services yet.{% if is_owner %} Add your price list to start taking orders.{% endif %}</p>
-  {% endfor %}
-</div>
+
+{% if is_owner %}
+<div class="card mb-4"><div class="card-body">
+  <h2 class="h6 text-muted">Add to the price list</h2>
+  <div class="row g-3">
+    <div class="col-12 col-lg-3">
+      <form method="post" action="{% url 'dashboard:item_type_add' %}">{% csrf_token %}
+        <label class="form-label small mb-1" for="{{ item_type_form.name.id_for_label }}">New item type</label>
+        <div class="d-flex gap-2">
+          <input class="form-control" id="{{ item_type_form.name.id_for_label }}" name="item_type-name" placeholder="e.g. Shirt" required maxlength="100">
+          <button class="btn btn-primary" type="submit">{% icon "plus" %}Add</button>
+        </div>
+      </form>
+    </div>
+    <div class="col-12 col-lg-3">
+      <form method="post" action="{% url 'dashboard:service_add' %}">{% csrf_token %}
+        <label class="form-label small mb-1" for="{{ service_form.name.id_for_label }}">New service</label>
+        <div class="d-flex gap-2">
+          <input class="form-control" id="{{ service_form.name.id_for_label }}" name="service-name" placeholder="e.g. Dry cleaning" required maxlength="100">
+          <button class="btn btn-primary" type="submit">{% icon "plus" %}Add</button>
+        </div>
+      </form>
+    </div>
+    <div class="col-12 col-lg-6">
+      <form method="post" action="{% url 'dashboard:price_add' %}" class="row g-2 align-items-end">{% csrf_token %}
+        <label class="form-label small mb-1" for="{{ price_form.item_type.id_for_label }}">Price for a pair</label>
+        <div class="col-6 col-md-3">
+          <select class="form-select" id="{{ price_form.item_type.id_for_label }}" name="item_type" aria-label="Item type" required>
+            <option value="">Item type</option>
+            {% for it in item_types %}{% if it.is_active %}<option value="{{ it.pk }}">{{ it.name }}</option>{% endif %}{% endfor %}
+          </select>
+        </div>
+        <div class="col-6 col-md-3">
+          <select class="form-select" name="service" aria-label="Service" required>
+            <option value="">Service</option>
+            {% for s in services %}{% if s.is_active %}<option value="{{ s.pk }}">{{ s.name }}</option>{% endif %}{% endfor %}
+          </select>
+        </div>
+        <div class="col-6 col-md-3"><input class="form-control" name="price" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Price (₦)" required aria-label="Price (₦)"></div>
+        <div class="col-6 col-md-3"><button class="btn btn-primary w-100" type="submit">Set price</button></div>
+      </form>
+    </div>
+    <div class="col-12 col-lg-4">
+      <form method="post" action="{% url 'dashboard:express_percent_set' %}" class="d-flex gap-2 align-items-end">{% csrf_token %}
+        <div class="flex-grow-1">
+          <label class="form-label small mb-1" for="{{ express_form.express_percent.id_for_label }}">Express charge (%)</label>
+          <input class="form-control" id="{{ express_form.express_percent.id_for_label }}" name="express_percent" type="number" min="0" max="500" step="0.01" inputmode="decimal" value="{{ express_percent|floatformat:'-2' }}">
+        </div>
+        <button class="btn btn-outline-primary" type="submit">Save</button>
+      </form>
+    </div>
+  </div>
+</div></div>
+{% endif %}
+
+{% for item_type, prices in groups %}
+<div class="card mb-3"><div class="card-body">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h2 class="h6 mb-0 d-flex align-items-center gap-2">
+      {{ item_type.name }}
+      {% if not item_type.is_active %}<span class="badge text-bg-secondary">not available</span>{% endif %}
+    </h2>
+    {% if is_owner %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'dashboard:item_type_edit' item_type.pk %}">Edit</a>{% endif %}
+  </div>
+  {% if prices %}
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Service</th><th class="text-end">Price</th><th></th></tr></thead>
+      <tbody>
+        {% for price in prices %}
+        <tr class="{% if not price.is_active or not price.service.is_active %}text-muted{% endif %}">
+          <td>{{ price.service.name }}{% if not price.is_active %} <span class="badge text-bg-secondary">withdrawn</span>
+            {% elif not price.service.is_active %} <span class="badge text-bg-secondary">service off</span>{% endif %}</td>
+          <td class="text-end money">{{ price.current_price|naira }}</td>
+          <td class="text-end text-nowrap">
+            {% if is_owner %}<a class="btn btn-sm btn-outline-primary" href="{% url 'dashboard:price_edit' price.pk %}">Price</a>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="small text-muted mb-0">No services priced for this item type yet.</p>
+  {% endif %}
+</div></div>
+{% empty %}
+<div class="card"><div class="card-body text-center py-5">
+  <span class="stat-icon orange icon-chip icon-chip-lg mx-auto mb-3 d-block">{% icon "tag" 22 %}</span>
+  <h2 class="h5 mb-1">The price list is empty</h2>
+  <p class="text-muted mb-0">{% if is_owner %}Add an item type, a service and a price above to start taking orders.{% else %}Ask the owner to set up the price list.{% endif %}</p>
+</div></div>
+{% endfor %}
+
+{% if is_owner and services %}
+<div class="card"><div class="card-body">
+  <h2 class="h6 text-muted">Services and their tab order</h2>
+  <ul class="list-unstyled mb-0">
+    {% for s in services %}
+    <li class="d-flex justify-content-between align-items-center py-1">
+      <span>{{ s.name }}{% if not s.is_active %} <span class="badge text-bg-secondary">off</span>{% endif %}
+        <span class="small text-muted">· tab {{ s.display_order }}</span></span>
+      <a class="btn btn-sm btn-outline-secondary" href="{% url 'dashboard:service_edit' s.pk %}">Edit</a>
+    </li>
+    {% endfor %}
+  </ul>
+</div></div>
+{% endif %}
 {% endblock %}

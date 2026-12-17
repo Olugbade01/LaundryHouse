@@ -176,7 +176,7 @@ class ImportPagesTests(TestCase):
             "customer_phone": "0803 123 4567", "status": "ready", "total_on_invoice": "1600",
             "paid_before": "600",
             "items-TOTAL_FORMS": "1", "items-INITIAL_FORMS": "0",
-            "items-0-service": self.shirt.pk, "items-0-quantity": "4", "items-0-unit_price": "400",
+            "items-0-price": self.shirt.pk, "items-0-quantity": "4", "items-0-unit_price": "400",
         })
         record = ImportRecord.objects.get()
         self.assertRedirects(response, reverse("dashboard:order_detail", args=[record.order.order_number]))

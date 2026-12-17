@@ -5,6 +5,18 @@
   <h1 class="h3 mb-0">Orders</h1>
   <a class="btn btn-primary" href="{% url 'dashboard:order_new' %}">New order</a>
 </div>
+
+<div class="filter-chips" aria-label="Quick filters">
+  <a class="filter-chip{% if request.GET.status == 'received' %} filter-chip--active{% endif %}" href="?status=received">Received</a>
+  <a class="filter-chip{% if request.GET.status == 'processing' %} filter-chip--active{% endif %}" href="?status=processing">Processing</a>
+  <a class="filter-chip{% if request.GET.status == 'ready' %} filter-chip--active{% endif %}" href="?status=ready">Ready</a>
+  <a class="filter-chip{% if request.GET.status == 'collected' %} filter-chip--active{% endif %}" href="?status=collected">Collected</a>
+  <a class="filter-chip{% if request.GET.status == 'cancelled' %} filter-chip--active{% endif %}" href="?status=cancelled">Cancelled</a>
+  <a class="filter-chip{% if request.GET.owing %} filter-chip--active{% endif %}" href="?owing=on">Owes money</a>
+  <a class="filter-chip{% if request.GET.undelivered %} filter-chip--active{% endif %}" href="?undelivered=on">Still in shop</a>
+  <a class="filter-chip" href="{% url 'dashboard:order_list' %}">Clear</a>
+</div>
+
 {% with f=filter_form %}
 <form method="get" class="card card-body mb-3" role="search">
   <div class="row g-2">
@@ -53,10 +65,22 @@
 </div>
 
 {% if page.has_other_pages %}
-<nav class="d-flex justify-content-between align-items-center mt-3" aria-label="Pages">
-  {% if page.has_previous %}<a class="btn btn-outline-secondary" href="?{{ query_string }}{% if query_string %}&{% endif %}page={{ page.previous_page_number }}">Newer</a>{% else %}<span></span>{% endif %}
-  <span class="small text-muted">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
-  {% if page.has_next %}<a class="btn btn-outline-secondary" href="?{{ query_string }}{% if query_string %}&{% endif %}page={{ page.next_page_number }}">Older</a>{% else %}<span></span>{% endif %}
+<nav class="mt-3" aria-label="Pages">
+  <div class="pager-pills">
+    {% if page.has_previous %}
+      <a class="pager-pill" href="?{{ query_string }}{% if query_string %}&{% endif %}page={{ page.previous_page_number }}">&larr;</a>
+    {% endif %}
+    {% for n in page.paginator.page_range %}
+      {% if n == page.number %}
+        <span class="pager-pill pager-pill--active">{{ n }}</span>
+      {% elif n > page.number|add:-3 and n < page.number|add:3 %}
+        <a class="pager-pill" href="?{{ query_string }}{% if query_string %}&{% endif %}page={{ n }}">{{ n }}</a>
+      {% endif %}
+    {% endfor %}
+    {% if page.has_next %}
+      <a class="pager-pill" href="?{{ query_string }}{% if query_string %}&{% endif %}page={{ page.next_page_number }}">&rarr;</a>
+    {% endif %}
+  </div>
 </nav>
 {% endif %}
 {% endblock %}

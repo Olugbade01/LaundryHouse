@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% load static core_tags %}
+{# Shared shell for every account page: brand panel beside the form card,
+   stacked on phones. Pages fill the auth_form block with their panel body. #}
+{% block content %}
+<div class="auth-shell">
+  <aside class="auth-brand">
+    <img src="{% static 'img/photos/logo-photo.jpg' %}" alt="{{ BUSINESS_NAME }}" class="brand-img auth-brand-logo">
+    <h2 class="auth-brand-title">{{ BUSINESS_NAME }}</h2>
+    {% if site.tagline %}<p class="auth-brand-tag">{{ site.tagline }}</p>{% endif %}
+    <ul class="auth-bullets list-unstyled">
+      <li><span class="stat-icon orange icon-chip icon-chip-sm">{% icon "receipt" 14 %}</span><span>Every payment gets a numbered receipt</span></li>
+      <li><span class="stat-icon orange icon-chip icon-chip-sm">{% icon "search" 14 %}</span><span>Track every order online, any time</span></li>
+      <li><span class="stat-icon orange icon-chip icon-chip-sm">{% icon "bell" 14 %}</span><span>Know the moment your clothes are ready</span></li>
+    </ul>
+  </aside>
+  <div class="auth-form-side">
+    <div class="form-narrow">
+      {% block auth_form %}{% endblock %}
+    </div>
+  </div>
+</div>
+{% endblock %}

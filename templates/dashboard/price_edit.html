@@ -1,0 +1,40 @@
+{% extends "base.html" %}{% load core_tags %}
+{% block title %}{{ price }} price | {{ block.super }}{% endblock %}
+{% block content %}
+<div class="form-narrow" style="max-width: 36rem">
+  <p><a href="{% url 'dashboard:service_list' %}">&larr; Back to the price list</a></p>
+  <h1 class="h3 mb-1">{{ price.item_type.name }} · {{ price.service.name }}</h1>
+  <p class="text-muted">Current price <strong class="money">{{ price.current_price|naira }}</strong> per item.</p>
+
+  <form method="post">{% csrf_token %}
+    {% include "includes/form_fields.html" %}
+    <button class="btn btn-primary" type="submit">Change price</button>
+    <a class="btn btn-outline-secondary" href="{% url 'dashboard:service_list' %}">Cancel</a>
+  </form>
+
+  <form method="post" class="mt-2">{% csrf_token %}
+    {% if price.is_active %}
+      <input type="hidden" name="offered" value="0">
+      <button class="btn btn-outline-secondary btn-sm" type="submit">Stop offering this pair</button>
+    {% else %}
+      <input type="hidden" name="offered" value="1">
+      <button class="btn btn-success btn-sm" type="submit">Offer this pair again</button>
+    {% endif %}
+  </form>
+
+  <h2 class="h6 mt-4 text-muted">Every price this pair has had</h2>
+  <ul class="list-group">
+    {% for change in price_history %}
+      <li class="list-group-item small">
+        <div class="d-flex justify-content-between">
+          <span>{% if change.old_price %}{{ change.old_price|naira }} → {{ change.new_price|naira }}{% else %}first price {{ change.new_price|naira }}{% endif %}</span>
+          <span class="text-muted">{{ change.changed_at|date:"j M Y, H:i" }}</span>
+        </div>
+        <div class="text-muted">by {{ change.changed_by.full_name }}{% if change.reason %} · {{ change.reason }}{% endif %}</div>
+      </li>
+    {% empty %}
+      <li class="list-group-item small text-muted">No history.</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}

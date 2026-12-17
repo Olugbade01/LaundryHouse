@@ -27,7 +27,7 @@
   </div>
   <div class="col-12 col-sm-6 col-xl-3">
     <a class="card h-100 text-decoration-none" href="{% url 'dashboard:undelivered' %}"><div class="card-body stat">
-      <span class="stat-icon blue">{% icon "box" 22 %}</span>
+      <span class="stat-icon orange">{% icon "box" 22 %}</span>
       <div>
         <div class="stat-label">Items still in the shop</div>
         <div class="stat-value">{{ stats.undelivered_items }}</div>
@@ -38,9 +38,16 @@
   <div class="col-12 col-sm-6 col-xl-3">
     <div class="card h-100"><div class="card-body">
       <div class="stat-label mb-2">Orders by stage</div>
-      <a class="d-flex justify-content-between align-items-center text-decoration-none text-body mb-1" href="{% url 'dashboard:order_list' %}?status=received"><span class="status status-received">Received</span><strong>{{ stats.received }}</strong></a>
-      <a class="d-flex justify-content-between align-items-center text-decoration-none text-body mb-1" href="{% url 'dashboard:order_list' %}?status=processing"><span class="status status-processing">Processing</span><strong>{{ stats.processing }}</strong></a>
-      <a class="d-flex justify-content-between align-items-center text-decoration-none text-body" href="{% url 'dashboard:order_list' %}?status=ready"><span class="status status-ready">Ready for collection</span><strong>{{ stats.ready }}</strong></a>
+      {% with stage_total=stats.received|add:stats.processing|add:stats.ready %}
+      <div class="stage-bar" role="img" aria-label="Proportion of received, processing and ready orders">
+        <span class="stage-received" style="width:{% widthratio stats.received stage_total 100 %}%"></span>
+        <span class="stage-processing" style="width:{% widthratio stats.processing stage_total 100 %}%"></span>
+        <span class="stage-ready" style="width:{% widthratio stats.ready stage_total 100 %}%"></span>
+      </div>
+      {% endwith %}
+      <a class="d-flex justify-content-between align-items-center text-decoration-none text-body mb-1" href="{% url 'dashboard:order_list' %}?status=received"><span class="status status-received">Received</span><strong class="money">{{ stats.received }}</strong></a>
+      <a class="d-flex justify-content-between align-items-center text-decoration-none text-body mb-1" href="{% url 'dashboard:order_list' %}?status=processing"><span class="status status-processing">Processing</span><strong class="money">{{ stats.processing }}</strong></a>
+      <a class="d-flex justify-content-between align-items-center text-decoration-none text-body" href="{% url 'dashboard:order_list' %}?status=ready"><span class="status status-ready">Ready for collection</span><strong class="money">{{ stats.ready }}</strong></a>
     </div></div>
   </div>
   <div class="col-12 col-sm-6 col-xl-3">

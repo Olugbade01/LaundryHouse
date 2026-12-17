@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% load core_tags %}
+{% block title %}Edit {{ kind }} | {{ block.super }}{% endblock %}
+{% block content %}
+<div class="form-narrow">
+  <p><a href="{% url 'dashboard:service_list' %}">&larr; Back to the price list</a></p>
+  <h1 class="h3 mb-3">Edit {{ kind|lower }}</h1>
+  <form method="post">{% csrf_token %}
+    {% include "includes/form_fields.html" %}
+    <button class="btn btn-primary" type="submit">Save</button>
+    <a class="btn btn-outline-secondary" href="{% url 'dashboard:service_list' %}">Cancel</a>
+  </form>
+</div>
+{% endblock %}

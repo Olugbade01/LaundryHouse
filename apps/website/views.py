@@ -63,9 +63,10 @@ SERVICE_CONTENT = {
             "Every fabric handled with appropriate care",
         ],
     },
-    "bedding-and-duvets": {
+    "bedding-duvets": {
         "photo": "img/photos/white_duvet.jpg",
         "photo_alt": "Clean white duvet",
+        "video": "video/clean_towels.mp4",
         "intro": "Bedding & Duvets is for the bulky items your home machine simply cannot handle.",
         "description": (
             "Duvets, pillows, bedsheets, and bulky items that won't fit in a home machine. "
@@ -80,8 +81,9 @@ SERVICE_CONTENT = {
         ],
     },
     "curtains": {
-        "photo": "img/photos/spread_duvet_pillow.jpg",
-        "photo_alt": "Clean curtains and soft furnishings",
+        "photo": "img/photos/spread_duvet.jpg",
+        "photo_alt": "Freshly cleaned curtains and bedding laid out",
+        "video": "video/clean_towels.mp4",
         "intro": "Curtains is for the one task everyone puts off.",
         "description": (
             "We clean your curtains carefully and return them fresh, bringing the colour and "
@@ -111,9 +113,10 @@ SERVICE_CONTENT = {
             "Per-item pricing",
         ],
     },
-    "bulk-and-commercial": {
+    "bulk-commercial": {
         "photo": "img/photos/washing_machines.jpg",
         "photo_alt": "Industrial washing machines for large volumes",
+        "video": "video/washing_machine.mp4",
         "intro": "Bulk & Commercial is built for hotels, clinics, schools, offices and organisations with laundry that never stops.",
         "description": (
             "We handle large volumes with the same care as a single bag. Every load is recorded "
@@ -145,9 +148,27 @@ SERVICE_CONTENT = {
             "No item leaves without your sign-off",
         ],
     },
+    "wash-and-fold": {
+        "photo": "img/photos/spread_duvet.jpg",
+        "photo_alt": "Freshly washed and folded laundry",
+        "video": "video/clean_towels.mp4",
+        "intro": "Wash and Fold is our everyday service: bring the bag, we do the rest.",
+        "description": (
+            "Your clothes are washed separately from every other customer's, dried, folded "
+            "neatly and returned ready to put away. Per-item pricing means you always know "
+            "what you are paying for."
+        ),
+        "highlights": [
+            "Never mixed with another customer's items",
+            "Washed with products suited to the fabric",
+            "Dried and folded neatly, ready to put away",
+            "Per-item pricing, no surprises",
+        ],
+    },
     "express-service": {
         "photo": "img/photos/collected_clothes.jpg",
         "photo_alt": "Clothes ready for quick collection",
+        "video": "video/front_page_washing_machine.mp4",
         "intro": "Express Service is for the days when you simply need it sooner.",
         "description": (
             "Depending on the volume, your laundry can be ready in as little as 30 minutes. "
@@ -164,6 +185,7 @@ SERVICE_CONTENT = {
     "laundry-services": {
         "photo": "img/photos/collected_clothes.jpg",
         "photo_alt": "Freshly washed and folded clothes",
+        "video": "video/front_page_washing_machine.mp4",
         "intro": (
             "Laundry takes time that most of us would rather spend elsewhere. "
             "At Adewumi LaundryHouse, we take it off your hands and give it the care it deserves."
@@ -240,6 +262,13 @@ def _is_partial(request):
 # Views
 # ---------------------------------------------------------------------------
 
+def _full_price_list():
+    """Every offered pair, item type first, for the public full price list."""
+    return (Price.objects.available()
+            .select_related("item_type", "service")
+            .order_by("item_type__name", "service__name"))
+
+
 def home(request):
     return render(request, "website/home.html")
 
@@ -257,7 +286,8 @@ def prices(request):
     if not services:
         # No active services at all — show the page shell with an empty state.
         return render(request, "website/prices.html", {"services": [], "selected": None,
-                                                        "content": {}, "prices": []})
+                                                        "content": {}, "prices": [],
+                                                        "all_prices": []})
     # Redirect bare /services-and-pricing/ to the first tab.
     return redirect("service_detail", slug=services[0].slug)
 
@@ -283,6 +313,7 @@ def service_detail(request, slug):
 
     prices_qs = list(_prices_for(selected))
     content = SERVICE_CONTENT.get(slug, {})
+    all_prices = list(_full_price_list())
 
     if _is_partial(request):
         # Return only the swappable content panel — no page chrome.
@@ -297,6 +328,7 @@ def service_detail(request, slug):
         "selected": selected,
         "content": content,
         "prices": prices_qs,
+        "all_prices": all_prices,
     })
 
 
@@ -305,4 +337,5 @@ def contact(request):
 
 
 def about(request):
-    return render(request, "website/about.html")
+    services = Service.objects.filter(is_active=True).order_by("display_order", "name")
+    return render(request, "website/about.html", {"services": services})

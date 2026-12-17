@@ -1,0 +1,33 @@
+{% load core_tags %}{# The three transparency promises, shared by the public pages. #}
+<section class="section-band {% if band %}{{ band }}{% else %}band-white{% endif %}">
+  <div class="container">
+    <div class="text-center mb-4">
+      <p class="section-eyebrow">Our promises</p>
+      <h2 class="mb-1">Why choose {{ BUSINESS_NAME }}</h2>
+      <p class="text-muted">Built on transparency, so you always know what's happening with your clothes.</p>
+    </div>
+    <div class="row g-3">
+      <div class="col-12 col-md-4">
+        <div class="card h-100 text-center"><div class="card-body px-3 py-4">
+          <div class="trust-icon orange mx-auto">{% icon "receipt" 22 %}</div>
+          <h3 class="h6 mb-1">Every payment receipted</h3>
+          <p class="small text-muted mb-0">Every naira you pay gets a numbered receipt. No disputes, no guesswork, ever.</p>
+        </div></div>
+      </div>
+      <div class="col-12 col-md-4">
+        <div class="card h-100 text-center"><div class="card-body px-3 py-4">
+          <div class="trust-icon green mx-auto">{% icon "search" 22 %}</div>
+          <h3 class="h6 mb-1">Track from anywhere</h3>
+          <p class="small text-muted mb-0">Know exactly where your order stands — received, being cleaned, ready, or collected.</p>
+        </div></div>
+      </div>
+      <div class="col-12 col-md-4">
+        <div class="card h-100 text-center"><div class="card-body px-3 py-4">
+          <div class="trust-icon sun mx-auto">{% icon "bell" 22 %}</div>
+          <h3 class="h6 mb-1">We'll let you know</h3>
+          <p class="small text-muted mb-0">Get notified the moment your order is ready. No need to keep calling or checking.</p>
+        </div></div>
+      </div>
+    </div>
+  </div>
+</section>

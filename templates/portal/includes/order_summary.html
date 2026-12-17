@@ -33,23 +33,23 @@
           {% if order.delivery_fee %}<div class="d-flex justify-content-between"><span>Delivery</span><span>{{ order.delivery_fee|naira }}</span></div>{% endif %}
         </div>
         {% endif %}
-        <div class="d-flex justify-content-between"><span>Total</span><strong>{{ order.total|naira }}</strong></div>
-        <div class="d-flex justify-content-between"><span>Paid</span><span>{{ order.net_paid|naira }}</span></div>
+        <div class="d-flex justify-content-between"><span>Total</span><strong class="money">{{ order.total|naira }}</strong></div>
+        <div class="d-flex justify-content-between"><span>Paid</span><span class="money">{{ order.net_paid|naira }}</span></div>
         {% if order.status != "cancelled" %}
-        <div class="d-flex justify-content-between"><span>Still to pay</span>
-          <strong class="{% if order.balance > 0 %}text-danger{% endif %}">{{ order.balance|naira }}</strong></div>
+        <div class="d-flex justify-content-between align-items-center mt-2"><span>Still to pay</span>
+          {% if order.balance > 0 %}
+            <span class="pay-chip pay-chip-due">{{ order.balance|naira }}</span>
+          {% else %}
+            <span class="pay-chip pay-chip-clear">{% icon "check" 14 %} settled</span>
+          {% endif %}</div>
         {% endif %}
       </div>
     </div>
     <div class="card mb-3">
       <div class="card-header">Progress</div>
-      <ul class="list-group list-group-flush">
-        {% for h in history %}
-          <li class="list-group-item d-flex justify-content-between small">
-            <span>{{ h.get_to_status_display }}</span><span class="text-muted">{{ h.changed_at|date:"j M Y, H:i" }}</span>
-          </li>
-        {% endfor %}
-      </ul>
+      <div class="card-body">
+        {% include "includes/status_stepper.html" %}
+      </div>
     </div>
     {% if collections %}
     <div class="card mb-3">

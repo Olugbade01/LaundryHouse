@@ -2,7 +2,7 @@
 <div class="row g-3 mb-4">
   {% if site.address %}
   <div class="col-12 col-md-4"><div class="card h-100"><div class="card-body info-tile">
-    <span class="stat-icon blue">{% icon "pin" %}</span>
+    <span class="stat-icon orange">{% icon "pin" %}</span>
     <div>
       <h3 class="h6">Address</h3>
       <p class="mb-1">{{ site.address|linebreaksbr }}</p>
@@ -12,7 +12,7 @@
   {% endif %}
   {% if site.hours_lines %}
   <div class="col-12 col-md-4"><div class="card h-100"><div class="card-body info-tile">
-    <span class="stat-icon teal">{% icon "clock" %}</span>
+    <span class="stat-icon green">{% icon "clock" %}</span>
     <div>
       <h3 class="h6">Opening hours</h3>
       <ul class="list-unstyled mb-0">{% for line in site.hours_lines %}<li>{{ line }}</li>{% endfor %}</ul>

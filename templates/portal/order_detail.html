@@ -14,7 +14,7 @@
           {% if t.is_reversed %}<span class="badge text-bg-warning">reversed</span>{% endif %}
         </span>
         <span>{{ t.amount|naira }}
-          {% if t.receipt %}<a class="ms-2 small" href="{% url 'portal:receipt' t.receipt.receipt_number %}">{% if t.kind == "refund" %}Refund slip{% else %}Receipt{% endif %} {{ t.receipt.receipt_number }}</a>{% endif %}
+          {% if t.receipt %}<a class="ms-2 receipt-chip" href="{% url 'portal:receipt' t.receipt.receipt_number %}">{% if t.kind == "refund" %}Refund slip{% else %}Receipt{% endif %} {{ t.receipt.receipt_number }}</a>{% endif %}
         </span>
       </li>
     {% empty %}

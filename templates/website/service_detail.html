@@ -15,11 +15,11 @@
 <div class="sd-hero mb-5">
   {% if detail.photo %}
   <div class="sd-hero-img">
-    <img src="{% static detail.photo %}" alt="{{ detail.photo_alt }}">
+    <img src="{% static detail.photo %}" alt="{{ detail.photo_alt }}" loading="lazy" decoding="async">
   </div>
   {% endif %}
   <div class="sd-hero-body">
-    <span class="feature-badge feature-badge-blue mb-3">{{ service.name }}</span>
+    <span class="feature-badge feature-badge-orange mb-3">{{ service.name }}</span>
     <h1 class="sd-title">{{ service.name }}</h1>
     {% if detail.intro %}
       <p class="sd-intro">{{ detail.intro }}</p>
@@ -34,7 +34,7 @@
     <ul class="sd-highlights">
       {% for point in detail.highlights %}
       <li>
-        <span class="stat-icon teal" style="width:1.6rem;height:1.6rem;border-radius:.45rem;flex-shrink:0">{% icon "check" 14 %}</span>
+        <span class="stat-icon green icon-chip icon-chip-sm">{% icon "check" 14 %}</span>
         <span>{{ point }}</span>
       </li>
       {% endfor %}
@@ -68,7 +68,7 @@
 
   {% else %}
   <div class="pricing-empty">
-    <span class="stat-icon teal mx-auto mb-3" style="width:3rem;height:3rem;border-radius:1rem;">{% icon "tag" 22 %}</span>
+    <span class="stat-icon green icon-chip icon-chip-lg mx-auto mb-3">{% icon "tag" 22 %}</span>
     <h3 class="h5 mb-2">Prices coming soon</h3>
     <p class="text-muted mb-3">Ask us in the shop or send a message for today's prices.</p>
     {% if site.whatsapp %}

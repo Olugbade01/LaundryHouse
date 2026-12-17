@@ -5,6 +5,28 @@ document.addEventListener("click", function (event) {
   }
 });
 
+// Confirmation for destructive forms. Templates put the question in
+// data-confirm="..." instead of an inline onsubmit attribute.
+document.addEventListener("submit", function (event) {
+  var form = event.target.closest("form[data-confirm]");
+  if (form && !window.confirm(form.dataset.confirm)) {
+    event.preventDefault();
+  }
+});
+
+// Respect the visitor's motion preference wherever we animate scrolling.
+var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Background hero videos are decorative texture only. Visitors who ask for
+// reduced motion get the still poster instead of movement.
+document.querySelectorAll("video[data-bg]").forEach(function (video) {
+  if (reduceMotion) {
+    video.removeAttribute("autoplay");
+    video.pause();
+    video.style.opacity = "0";
+  }
+});
+
 // ---------------------------------------------------------------------------
 // Services & Pricing tab switcher
 // Progressive enhancement: tabs are real <a href> links that work without JS.
@@ -22,7 +44,7 @@ document.addEventListener("click", function (event) {
       tab.classList.toggle("sv-tab--active", active);
       tab.setAttribute("aria-selected", active ? "true" : "false");
       if (active) {
-        tab.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+        tab.scrollIntoView({ block: "nearest", inline: "center", behavior: reduceMotion ? "auto" : "smooth" });
       }
     });
   }
@@ -80,5 +102,4 @@ document.addEventListener("click", function (event) {
   var activeTab = tabsEl.querySelector(".sv-tab--active");
   if (activeTab) {
     history.replaceState({ slug: activeTab.dataset.slug }, "", window.location.href);
-  }
-}());
+  }}());

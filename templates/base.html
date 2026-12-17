@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="{% block meta_description %}{{ BUSINESS_NAME }}{% endblock %}">
-  <meta name="theme-color" content="#0b5d8f">
+  <meta name="theme-color" content="#e87722">
   <title>{% block title %}{{ BUSINESS_NAME }}{% endblock %}</title>
   <link rel="icon" href="{% static 'img/logo.svg' %}" type="image/svg+xml">
   <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
@@ -26,7 +26,7 @@
   <nav class="navbar {% if is_shop_staff %}navbar-expand-xl{% else %}navbar-expand-lg{% endif %} site-nav sticky-top d-print-none" aria-label="Main menu">
     <div class="container">
       <a class="navbar-brand" href="{% if is_shop_staff %}{% url 'dashboard:home' %}{% else %}{% url 'home' %}{% endif %}">
-        <img src="{% static 'img/photos/logo-photo.jpg' %}" alt="{{ BUSINESS_NAME }}" style="height:36px;width:auto;border-radius:.35rem;">
+        <img src="{% static 'img/photos/logo-photo.jpg' %}" alt="{{ BUSINESS_NAME }}" class="brand-img">
         {% if is_shop_staff %}<span class="brand-sub">Dashboard</span>{% endif %}
       </a>
       <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
@@ -89,8 +89,9 @@
     <div class="container">
       <div class="row g-3 align-items-start">
         <div class="col-12 col-md-5 d-flex gap-2 align-items-center">
-          <img src="{% static 'img/photos/logo-photo.jpg' %}" alt="{{ BUSINESS_NAME }}" style="height:40px;width:auto;border-radius:.4rem;">
+          <img src="{% static 'img/photos/logo-photo.jpg' %}" alt="{{ BUSINESS_NAME }}" class="brand-img">
           <div>
+            <div class="fw-bold">{{ BUSINESS_NAME }}</div>
             {% if site.tagline %}<div class="small">{{ site.tagline }}</div>{% endif %}
           </div>
         </div>

@@ -3,6 +3,7 @@ from decimal import Decimal
 from django.test import TestCase
 from django.urls import reverse
 
+from apps.catalog.models import Price
 from apps.core.testing.factories import make_order, make_owner, make_price, make_staff, make_user
 from apps.orders.models import Order
 
@@ -10,10 +11,12 @@ from apps.orders.models import Order
 class AccessTests(TestCase):
     def setUp(self):
         self.order = make_order(make_staff())
-        self.urls = [reverse("dashboard:order_list"), reverse("dashboard:order_new"),
+        self.urls = [reverse("dashboard:home"), reverse("dashboard:order_list"),
+                     reverse("dashboard:order_new"),
                      reverse("dashboard:order_detail", args=[self.order.order_number]),
                      reverse("dashboard:order_ticket", args=[self.order.order_number]),
-                     reverse("dashboard:service_list")]
+                     reverse("dashboard:service_list"), reverse("dashboard:balances"),
+                     reverse("dashboard:undelivered"), reverse("dashboard:link_queue")]
 
     def test_anonymous_visitors_are_sent_to_login(self):
         for url in self.urls:
@@ -31,8 +34,9 @@ class AccessTests(TestCase):
         for url in self.urls:
             with self.subTest(url=url):
                 self.assertEqual(self.client.get(url).status_code, 200)
-        self.assertEqual(self.client.get(reverse("dashboard:service_new")).status_code, 403)
-        self.assertEqual(self.client.get(reverse("dashboard:order_cancel", args=[self.order.order_number])).status_code, 403)
+        self.assertEqual(self.client.get(reverse("dashboard:website_edit")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("dashboard:collection_approve",
+                                                args=[self.order.order_number])).status_code, 403)
 
 
 class NewOrderViewTests(TestCase):
@@ -44,8 +48,7 @@ class NewOrderViewTests(TestCase):
     def post_order(self, **extra):
         data = {"customer_name": "Ada Obi", "customer_phone": "0803 123 4567",
                 "items-TOTAL_FORMS": "2", "items-INITIAL_FORMS": "0",
-                "items-0-service": self.shirt.pk, "items-0-quantity": "3",
-                "items-0-unit_price": "1",  # a tampered price: must be ignored
+                "items-0-price": self.shirt.pk, "items-0-quantity": "3",
                 **extra}
         return self.client.post(reverse("dashboard:order_new"), data)
 
@@ -54,7 +57,7 @@ class NewOrderViewTests(TestCase):
         order = Order.objects.get()
         self.assertRedirects(response, reverse("dashboard:order_detail", args=[order.order_number]))
         self.assertEqual(order.items.get().unit_price, Decimal("500.00"))
-        self.assertEqual(order.get_total(), Decimal("1500.00"))
+        self.assertEqual(Order.objects.with_total().get(pk=order.pk).total, Decimal("1500.00"))
 
     def test_links_to_account_by_email(self):
         customer = make_user("ada@example.com")
@@ -81,15 +84,29 @@ class OwnerViewTests(TestCase):
         self.owner = make_owner()
         self.client.force_login(self.owner)
 
-    def test_owner_adds_service_and_changes_price(self):
-        self.client.post(reverse("dashboard:service_new"), {"name": "Duvet", "category": "Bedding", "price": "3000"})
-        from apps.catalog.models import Service
-        duvet = Service.objects.get(name="Duvet")
-        self.client.post(reverse("dashboard:service_edit", args=[duvet.pk]),
-                         {"change_price": "1", "new_price": "3500", "reason": "Costs went up"})
-        duvet.refresh_from_db()
-        self.assertEqual(duvet.current_price, Decimal("3500.00"))
-        self.assertEqual(duvet.price_changes.count(), 2)
+    def test_owner_adds_pair_and_changes_its_price(self):
+        # The whole owner-facing price-list surface renders, including the edit pages.
+        for url in [reverse("dashboard:service_list")]:
+            self.assertEqual(self.client.get(url).status_code, 200)
+        # The price list is item type + service + a price for the pair.
+        self.client.post(reverse("dashboard:item_type_add"), {"item_type-name": "Duvet"})
+        self.client.post(reverse("dashboard:service_add"), {"service-name": "Bedding"})
+        from apps.catalog.models import ItemType, Service
+        item_type = ItemType.objects.get(name="Duvet")
+        service = Service.objects.get(name="Bedding")
+        for url in [reverse("dashboard:item_type_edit", args=[item_type.pk]),
+                    reverse("dashboard:service_edit", args=[service.pk])]:
+            self.assertEqual(self.client.get(url).status_code, 200)
+        self.client.post(reverse("dashboard:price_add"),
+                         {"item_type": item_type.pk, "service": service.pk, "price": "3000"})
+        price = Price.objects.get(item_type=item_type, service=service)
+        self.assertEqual(price.current_price, Decimal("3000.00"))
+        self.assertEqual(self.client.get(reverse("dashboard:price_edit", args=[price.pk])).status_code, 200)
+        self.client.post(reverse("dashboard:price_edit", args=[price.pk]),
+                         {"new_price": "3500", "reason": "Costs went up"})
+        price.refresh_from_db()
+        self.assertEqual(price.current_price, Decimal("3500.00"))
+        self.assertEqual(price.price_changes.count(), 2)
 
     def test_owner_cancels_order(self):
         order = make_order(make_staff())

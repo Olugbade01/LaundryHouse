@@ -31,6 +31,15 @@ class LoginView(auth_views.LoginView):
     template_name = "accounts/login.html"
     redirect_authenticated_user = True
 
+    def get_context_data(self, **kwargs):
+        # Django's LoginView adds `site`/`site_name` (the Sites framework), which
+        # shadow the shop's SiteProfile context processor on this one page.
+        # Drop them so the business details (tagline, links) show here too.
+        context = super().get_context_data(**kwargs)
+        context.pop("site", None)
+        context.pop("site_name", None)
+        return context
+
 
 class PasswordResetView(auth_views.PasswordResetView):
     """

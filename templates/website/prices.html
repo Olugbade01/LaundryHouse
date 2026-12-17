@@ -32,6 +32,40 @@
   {% endif %}
 </div>
 
+{# ------------------------------------------------------------------ FULL PRICE LIST #}
+<section class="sv-section" id="full-price-list">
+  <p class="section-eyebrow">Everything we charge</p>
+  <h2 class="sv-section-title">Full price list</h2>
+  <p class="sv-section-sub">Every price we currently charge, per item. The price on your drop-off ticket is what you pay.</p>
+  {% if all_prices %}
+  <div class="pricing-table-wrap">
+    <table class="pricing-table">
+      <thead><tr>
+        <th class="pricing-col-service">Item</th>
+        <th class="pricing-col-item">Service</th>
+        <th class="pricing-col-item">Price</th>
+      </tr></thead>
+      <tbody>
+        {% for price in all_prices %}
+        <tr>
+          <td class="pricing-service-name">{{ price.item_type.name }}</td>
+          <td class="pricing-price-cell">{{ price.service.name }}</td>
+          <td class="pricing-price-cell"><span class="pricing-amount money">{{ price.current_price|naira }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="pricing-empty">
+    <span class="stat-icon orange icon-chip icon-chip-lg mx-auto mb-3 d-block">{% icon "tag" 22 %}</span>
+    <h3 class="h5 mb-2">Prices coming soon</h3>
+    <p class="text-muted mb-3">Ask us in the shop or send a message for today's prices.</p>
+    <a class="btn btn-primary" href="{% url 'contact' %}">{% icon "pin" %}Contact us</a>
+  </div>
+  {% endif %}
+</section>
+
 {# ------------------------------------------------------------------ HOW IT WORKS #}
 <section class="sv-section" id="how-it-works">
   <h2 class="sv-section-title">How it works</h2>

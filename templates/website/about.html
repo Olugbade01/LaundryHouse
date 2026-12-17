@@ -1,32 +1,38 @@
 {% extends "base.html" %}{% load static core_tags %}
 {% block title %}About us | {{ block.super }}{% endblock %}
-{% block meta_description %}Learn more about {{ BUSINESS_NAME }} — professional laundry service{% endblock %}
+{% block meta_description %}About {{ BUSINESS_NAME }} — …so clean. …so crisp.{% endblock %}
 {% block content %}
 
 {# ------------------------------------------------------------------ BANNER #}
 <div class="page-banner mb-0">
   <div style="position:relative;z-index:1">
     <h1>About {{ BUSINESS_NAME }}</h1>
-    {% if site.tagline %}<p>{{ site.tagline }}</p>{% else %}<p>Professional laundry you can track and trust.</p>{% endif %}
+    <p>{% if site.tagline %}{{ site.tagline }}{% else %}…so clean. …so crisp.{% endif %}</p>
   </div>
 </div>
 
-{# ------------------------------------------------------------------ HERO PHOTO + ABOUT TEXT #}
+{# ------------------------------------------------------------------ OUR STORY: VIDEO + TEXT #}
 <section class="section-band band-white">
   <div class="container">
     <div class="row g-4 align-items-center">
       <div class="col-12 col-md-6 order-md-2">
-        <img src="{% static 'img/photos/collected_clothes.jpg' %}"
-             alt="Freshly collected clothes at {{ BUSINESS_NAME }}"
-             style="width:100%;border-radius:1.1rem;object-fit:cover;height:360px;box-shadow:0 8px 32px rgba(16,40,64,.15);">
+        <div class="video-frame video-frame-tall">
+          <video autoplay muted loop playsinline preload="metadata"
+                  poster="{% static 'img/photos/collected_clothes.jpg' %}" data-bg
+                  aria-label="Freshly cleaned clothes ready for collection">
+            <source src="{% static 'video/clean_towels.mp4' %}" type="video/mp4">
+          </video>
+        </div>
       </div>
       <div class="col-12 col-md-6 order-md-1">
+        <p class="section-eyebrow">Our story</p>
+        <h2 class="mb-3">Named for a prince, run with pride</h2>
         {% if site.about %}
-          <p class="fs-5 mb-3">{{ site.about|linebreaksbr }}</p>
+          <div class="fs-6">{{ site.about|linebreaksbr }}</div>
         {% else %}
           <p class="fs-5 mb-3">We are a professional laundry service dedicated to quality, transparency and convenience. Every item is treated with care, and every transaction is fully receipted.</p>
         {% endif %}
-        <div class="d-flex flex-wrap gap-2">
+        <div class="d-flex flex-wrap gap-2 mt-3">
           {% if site.show_prices %}
             <a class="btn btn-primary" href="{% url 'prices' %}">{% icon "tag" 18 %}See our prices</a>
           {% endif %}
@@ -40,112 +46,145 @@
   </div>
 </section>
 
-{# ------------------------------------------------------------------ WHY CHOOSE US #}
+{# ------------------------------------------------------------------ WHAT WE DO #}
 <section class="section-band band-soft">
   <div class="container">
+    <p class="section-eyebrow text-center">What we do</p>
     <div class="text-center mb-4">
-      <h2 class="mb-1">Why choose us</h2>
-      <p class="text-muted">Built on transparency, so you always know what's happening with your clothes.</p>
+      <h2 class="mb-1">A full range of laundry and garment care</h2>
+      <p class="text-muted">You can bring your laundry to us, or use our pickup and delivery service and let us do the carrying.</p>
     </div>
+    {% if services %}
+    <div class="row g-3 mb-4">
+      {% for s in services %}
+      <div class="col-6 col-md-4 col-lg-3">
+        <div class="card h-100"><div class="card-body d-flex align-items-center gap-2 py-3">
+          <span class="stat-icon orange icon-chip icon-chip-sm">{% icon "check" 14 %}</span>
+          <span class="fw-semibold small">{{ s.name }}</span>
+        </div></div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
     <div class="row g-3">
-      <div class="col-12 col-md-4">
-        <div class="card h-100 text-center"><div class="card-body px-3 py-4">
-          <div class="trust-icon blue mx-auto">{% icon "receipt" 22 %}</div>
-          <h3 class="h6 mb-1">Every payment receipted</h3>
-          <p class="small text-muted mb-0">Every naira you pay gets a numbered receipt. No disputes, no guesswork.</p>
+      <div class="col-12 col-md-6">
+        <div class="card h-100"><div class="card-body">
+          <h3 class="h6 mb-2 d-flex align-items-center gap-2"><span class="stat-icon orange icon-chip icon-chip-sm">{% icon "star" 14 %}</span>Special care, when it matters</h3>
+          <p class="small text-muted mb-0">We also take items that need special attention, including suits, wedding dresses, delicate fabrics and adire. In a hurry? Our express service can have your items ready in as little as 30 minutes, depending on the volume.</p>
         </div></div>
       </div>
-      <div class="col-12 col-md-4">
-        <div class="card h-100 text-center"><div class="card-body px-3 py-4">
-          <div class="trust-icon teal mx-auto">{% icon "search" 22 %}</div>
-          <h3 class="h6 mb-1">Track from anywhere</h3>
-          <p class="small text-muted mb-0">Know your order status from anywhere, any time, without calling the shop.</p>
-        </div></div>
-      </div>
-      <div class="col-12 col-md-4">
-        <div class="card h-100 text-center"><div class="card-body px-3 py-4">
-          <div class="trust-icon sun mx-auto">{% icon "bell" 22 %}</div>
-          <h3 class="h6 mb-1">We notify you</h3>
-          <p class="small text-muted mb-0">Get notified the moment your order is ready for collection.</p>
+      <div class="col-12 col-md-6">
+        <div class="card h-100"><div class="card-body">
+          <h3 class="h6 mb-2 d-flex align-items-center gap-2"><span class="stat-icon orange icon-chip icon-chip-sm">{% icon "user" 14 %}</span>We serve everyone</h3>
+          <p class="small text-muted mb-0">Individuals and families, students, hotels, clinics, schools, offices and other organisations — whatever the size of the job.</p>
         </div></div>
       </div>
     </div>
   </div>
 </section>
 
-{# ------------------------------------------------------------------ MACHINES PHOTO + TEXT #}
-<section class="section-band band-white">
+{# ------------------------------------------------------------------ EQUIPMENT: DARK PHOTO/VIDEO BAND #}
+<section class="section-band band-dark">
   <div class="container">
     <div class="row g-4 align-items-center">
       <div class="col-12 col-md-6">
-        <img src="{% static 'img/photos/washing_machines.jpg' %}"
-             alt="Industrial washing machines"
-             style="width:100%;border-radius:1.1rem;object-fit:cover;height:340px;box-shadow:0 8px 32px rgba(16,40,64,.12);">
+        <div class="video-frame">
+          <video autoplay muted loop playsinline preload="metadata"
+                 poster="{% static 'img/photos/washing_machines.jpg' %}" data-bg
+                 aria-label="Our industrial washing machines at work">
+            <source src="{% static 'video/washing_machine.mp4' %}" type="video/mp4">
+          </video>
+        </div>
       </div>
       <div class="col-12 col-md-6">
-        <span class="badge mb-2" style="background:var(--lh-blue-soft);color:var(--lh-blue);font-size:.82rem;">Our equipment</span>
-        <h2 class="mb-3">Industrial-grade machines for every load</h2>
-        <p class="text-muted mb-3">From everyday shirts to heavy duvets and bedding, our machines handle it all. Clothes come back clean, fresh-smelling, and ready to wear.</p>
-        <ul class="list-unstyled mb-0">
-          <li class="mb-2 d-flex gap-2 align-items-start">
-            <span class="stat-icon teal" style="width:1.8rem;height:1.8rem;border-radius:.5rem;flex-shrink:0">{% icon "check" 16 %}</span>
-            <span>Separate washes for lights and darks</span>
-          </li>
-          <li class="mb-2 d-flex gap-2 align-items-start">
-            <span class="stat-icon teal" style="width:1.8rem;height:1.8rem;border-radius:.5rem;flex-shrink:0">{% icon "check" 16 %}</span>
-            <span>Proper care for delicate fabrics</span>
-          </li>
-          <li class="d-flex gap-2 align-items-start">
-            <span class="stat-icon teal" style="width:1.8rem;height:1.8rem;border-radius:.5rem;flex-shrink:0">{% icon "check" 16 %}</span>
-            <span>Quick turnaround without cutting corners</span>
-          </li>
+        <span class="feature-badge feature-badge-green">Cleanliness and hygiene</span>
+        <h2 class="feature-heading mb-3 text-white">Modern machines, strict hygiene</h2>
+        <p class="mb-3 on-dark-body" style="font-size:1.05rem;line-height:1.7;">Modern machines and strict hygiene practices keep every item fresh, clean and crisp.</p>
+        <ul class="list-unstyled">
+          <li class="mb-2 d-flex gap-2 align-items-start"><span class="stat-icon green icon-chip">{% icon "check" 16 %}</span><span class="on-dark-soft">Your clothes are treated with respect</span></li>
+          <li class="mb-2 d-flex gap-2 align-items-start"><span class="stat-icon green icon-chip">{% icon "check" 16 %}</span><span class="on-dark-soft">We never wash two customers' items together</span></li>
+          <li class="d-flex gap-2 align-items-start"><span class="stat-icon green icon-chip">{% icon "check" 16 %}</span><span class="on-dark-soft">Appropriate products for each type of fabric</span></li>
         </ul>
       </div>
     </div>
   </div>
 </section>
 
-{# ------------------------------------------------------------------ HOW IT WORKS #}
-<section class="section-band band-soft">
+{# ------------------------------------------------------------------ WHY CHOOSE US #}
+<section class="section-band band-white">
   <div class="container">
+    <p class="section-eyebrow text-center">Why choose us</p>
     <div class="text-center mb-4">
-      <h2 class="mb-1">How it works</h2>
-      <p class="text-muted">Four simple steps from drop-off to collection.</p>
+      <h2 class="mb-1">Seven reasons customers stay</h2>
+      <p class="text-muted">Care, records and honesty, on every single order.</p>
     </div>
     <div class="row g-3">
-      <div class="col-12 col-sm-6"><div class="card h-100 card-accent-blue"><div class="card-body">
-        <div class="d-flex align-items-center gap-2 mb-2"><span class="step-num">1</span><h3 class="h6 mb-0">Drop off</h3></div>
-        <p class="mb-0 small text-muted">We count your clothes and give you a drop-off ticket with your order number.</p>
-      </div></div></div>
-      <div class="col-12 col-sm-6"><div class="card h-100 card-accent-blue"><div class="card-body">
-        <div class="d-flex align-items-center gap-2 mb-2"><span class="step-num">2</span><h3 class="h6 mb-0">Track</h3></div>
-        <p class="mb-0 small text-muted">Check progress online or create an account to see all your orders.</p>
-      </div></div></div>
-      <div class="col-12 col-sm-6"><div class="card h-100 card-accent-blue"><div class="card-body">
-        <div class="d-flex align-items-center gap-2 mb-2"><span class="step-num">3</span><h3 class="h6 mb-0">Pay</h3></div>
-        <p class="mb-0 small text-muted">Pay by cash, POS or bank transfer. A receipt is issued every time.</p>
-      </div></div></div>
-      <div class="col-12 col-sm-6"><div class="card h-100 card-accent-blue"><div class="card-body">
-        <div class="d-flex align-items-center gap-2 mb-2"><span class="step-num">4</span><h3 class="h6 mb-0">Collect</h3></div>
-        <p class="mb-0 small text-muted">We notify you when ready. Items handed over once balance is paid.</p>
-      </div></div></div>
+      <div class="col-12 col-md-6 col-lg-4">
+        <div class="card h-100"><div class="card-body d-flex gap-3">
+          <span class="trust-icon orange flex-shrink-0">{% icon "check" 22 %}</span>
+          <div><h3 class="h6 mb-1">Careful handling</h3>
+          <p class="small text-muted mb-0">Your clothes are treated with respect. We never wash two customers' items together, and we use appropriate products for each type of fabric.</p></div>
+        </div></div>
+      </div>
+      <div class="col-12 col-md-6 col-lg-4">
+        <div class="card h-100"><div class="card-body d-flex gap-3">
+          <span class="trust-icon green flex-shrink-0">{% icon "sparkle" 22 %}</span>
+          <div><h3 class="h6 mb-1">Cleanliness and hygiene</h3>
+          <p class="small text-muted mb-0">Modern machines and strict hygiene practices keep every item fresh, clean and crisp.</p></div>
+        </div></div>
+      </div>
+      <div class="col-12 col-md-6 col-lg-4">
+        <div class="card h-100"><div class="card-body d-flex gap-3">
+          <span class="trust-icon orange flex-shrink-0">{% icon "box" 22 %}</span>
+          <div><h3 class="h6 mb-1">Item security</h3>
+          <p class="small text-muted mb-0">Every item is counted and confirmed in your presence when you hand it over and again when you collect it. We have never lost a customer's item.</p></div>
+        </div></div>
+      </div>
+      <div class="col-12 col-md-6 col-lg-4">
+        <div class="card h-100"><div class="card-body d-flex gap-3">
+          <span class="trust-icon sun flex-shrink-0">{% icon "tag" 22 %}</span>
+          <div><h3 class="h6 mb-1">Honest pricing</h3>
+          <p class="small text-muted mb-0">You know what you are paying for, with no surprises.</p></div>
+        </div></div>
+      </div>
+      <div class="col-12 col-md-6 col-lg-4">
+        <div class="card h-100"><div class="card-body d-flex gap-3">
+          <span class="trust-icon orange flex-shrink-0">{% icon "receipt" 22 %}</span>
+          <div><h3 class="h6 mb-1">Reliable records</h3>
+          <p class="small text-muted mb-0">Every order is recorded when it arrives. Order as a guest and track your laundry with your order number and phone number — you are never pushed to create an account. For a complete record, create a free account and see your orders, payments and collections whenever it suits you.</p></div>
+        </div></div>
+      </div>
+      <div class="col-12 col-md-6 col-lg-4">
+        <div class="card h-100"><div class="card-body d-flex gap-3">
+          <span class="trust-icon green flex-shrink-0">{% icon "clock" 22 %}</span>
+          <div><h3 class="h6 mb-1">Quick turnaround</h3>
+          <p class="small text-muted mb-0">We value your time and work to return your items when promised.</p></div>
+        </div></div>
+      </div>
+      <div class="col-12 col-md-6 col-lg-4">
+        <div class="card h-100"><div class="card-body d-flex gap-3">
+          <span class="trust-icon sun flex-shrink-0">{% icon "wallet" 22 %}</span>
+          <div><h3 class="h6 mb-1">Flexible payment</h3>
+          <p class="small text-muted mb-0">Pay by cash, bank transfer or POS.</p></div>
+        </div></div>
+      </div>
     </div>
   </div>
 </section>
 
-{# ------------------------------------------------------------------ BEDDING PHOTO #}
-<section class="section-band band-white">
+{# ------------------------------------------------------------------ SPECIAL CARE / BEDDING PHOTO BAND #}
+<section class="section-band band-soft">
   <div class="container">
     <div class="row g-4 align-items-center">
       <div class="col-12 col-md-6 order-md-2">
         <img src="{% static 'img/photos/spread_duvet_pillow.jpg' %}"
-             alt="Clean duvet and pillow"
-             style="width:100%;border-radius:1.1rem;object-fit:cover;height:340px;object-position:center top;box-shadow:0 8px 32px rgba(16,40,64,.12);">
+             alt="Clean duvet and pillow, specially handled"
+             class="photo-frame photo-frame-tall photo-frame-top" loading="lazy" decoding="async">
       </div>
       <div class="col-12 col-md-6 order-md-1">
-        <span class="badge mb-2" style="background:var(--lh-sun-soft);color:#8a5a00;font-size:.82rem;">Bedding</span>
-        <h2 class="mb-3">Duvets, pillows &amp; bedding</h2>
-        <p class="text-muted mb-3">Bulky bedding that won't fit in a home machine is no problem for us. We wash and return it fresh, hygienic, and properly dried.</p>
+        <span class="feature-badge feature-badge-sun">Special care</span>
+        <h2 class="feature-heading mb-3">The pieces that mean the most</h2>
+        <p class="feature-body mb-3">Suits, wedding dresses, delicate fabrics and adire are handled with the methods each fabric needs. Every piece is confirmed with you at drop-off and again at collection — no item leaves without your sign-off.</p>
         {% if site.show_prices %}
           <a class="btn btn-primary" href="{% url 'prices' %}">{% icon "tag" 18 %}View our prices</a>
         {% else %}
@@ -156,13 +195,41 @@
   </div>
 </section>
 
-{# ------------------------------------------------------------------ CONTACT #}
+{# ------------------------------------------------------------------ HOW IT WORKS #}
+{% include "website/includes/how_it_works.html" with band="band-white" %}
+
+{# ------------------------------------------------------------------ REVIEWS #}
+<section class="section-band band-soft">
+  <div class="container">
+    <div class="mx-auto text-center" style="max-width:40rem">
+      <p class="section-eyebrow">What our customers say</p>
+      <h2 class="mb-2">Customer reviews are coming soon</h2>
+      <p class="text-muted mb-0">We are collecting feedback from the people who trust us with their clothes. Watch this space.</p>
+    </div>
+  </div>
+</section>
+
+{# ------------------------------------------------------------------ GOOD TO KNOW #}
+<section class="section-band band-white">
+  <div class="container">
+    <div class="card mx-auto" style="max-width:46rem"><div class="card-body d-flex gap-3 align-items-start">
+      <span class="stat-icon sun icon-chip icon-chip-lg flex-shrink-0">{% icon "alert" 22 %}</span>
+      <div>
+        <h2 class="h6 mb-1">Good to know: we keep finished orders for three months</h2>
+        <p class="small text-muted mb-0">Completed orders are kept for up to three months, counted from the day your order is finished. After that, a fresh service at the full service charge is required, so that the items in our care stay in the best possible condition. Please collect your laundry within that window.</p>
+      </div>
+    </div></div>
+  </div>
+</section>
+
+{# ------------------------------------------------------------------ VISIT #}
 {% if site.address or site.hours_lines or site.phone or site.whatsapp or site.email %}
 <section class="section-band band-soft">
   <div class="container">
+    <p class="section-eyebrow text-center">Visit us</p>
     <div class="text-center mb-4">
-      <h2 class="mb-1">Get in touch</h2>
-      <p class="text-muted">We'd love to hear from you.</p>
+      <h2 class="mb-1">Bring us your laundry, or let us come to you</h2>
+      <p class="text-muted">We'll return it so clean, so crisp.</p>
     </div>
     {% include "website/includes/visit.html" %}
   </div>

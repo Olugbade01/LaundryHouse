@@ -13,7 +13,7 @@
     <tr><th>Date</th><td class="text-end">{{ receipt.issued_at|date:"j M Y, H:i" }}</td></tr>
     <tr><th>Order</th><td class="text-end">{{ order.order_number }}</td></tr>
     <tr><th>Customer</th><td class="text-end">{{ order.customer_name }}<br>{{ order.customer_phone|phone_display }}</td></tr>
-    <tr><th>{% if receipt.kind == "refund" %}Amount refunded{% else %}Amount paid{% endif %}</th><td class="text-end fs-5 fw-bold">{{ amount|naira }}</td></tr>
+    <tr><th>{% if receipt.kind == "refund" %}Amount refunded{% else %}Amount paid{% endif %}</th><td class="text-end fs-5 fw-bold money">{{ amount|naira }}</td></tr>
     <tr><th>Method</th><td class="text-end">{{ receipt.transaction.get_method_display }}</td></tr>
     {% if receipt.transaction.reference %}<tr><th>Reference</th><td class="text-end">{{ receipt.transaction.reference }}</td></tr>{% endif %}
     {% if receipt.transaction.reason %}<tr><th>Reason</th><td class="text-end">{{ receipt.transaction.reason }}</td></tr>{% endif %}

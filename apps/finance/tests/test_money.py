@@ -33,14 +33,18 @@ class MoneyTestCase(TestCase):
 
 class BalanceTests(MoneyTestCase):
     def test_balance_before_any_payment_is_the_total(self):
-        self.assertEqual(self.money(), {"total": D("6000.00"), "net_paid": D("0.00"), "balance": D("6000.00")})
+        money = self.money()
+        self.assertEqual((money["total"], money["net_paid"], money["balance"]),
+                         (D("6000.00"), D("0.00"), D("6000.00")))
 
     def test_part_payments_in_instalments(self):
         self.pay("2000", CASH)
         self.pay("1500.50", POS)
         self.assertEqual(self.money()["balance"], D("2499.50"))
         self.pay("2499.50", BANK)
-        self.assertEqual(self.money(), {"total": D("6000.00"), "net_paid": D("6000.00"), "balance": D("0.00")})
+        money = self.money()
+        self.assertEqual((money["total"], money["net_paid"], money["balance"]),
+                         (D("6000.00"), D("6000.00"), D("0.00")))
 
     def test_with_balance_matches_and_does_not_double_count(self):
         # Several items AND several payments: a join would multiply the sums.

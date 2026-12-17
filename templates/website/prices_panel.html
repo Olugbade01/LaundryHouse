@@ -50,8 +50,16 @@
     </div>
 
     <div class="sv-body-photo">
-      {% if content.photo %}
-        <img src="{% static content.photo %}" alt="{{ content.photo_alt }}" class="sv-photo">
+      {% if content.video %}
+        <div class="video-frame">
+          <video autoplay muted loop playsinline preload="metadata"
+                  poster="{% static content.photo %}" data-bg
+                  aria-label="{{ content.photo_alt }}">
+            <source src="{% static content.video %}" type="video/mp4">
+          </video>
+        </div>
+      {% elif content.photo %}
+        <img src="{% static content.photo %}" alt="{{ content.photo_alt }}" class="sv-photo" loading="lazy" decoding="async">
       {% else %}
         <div class="sv-photo sv-photo-placeholder">
           {% icon "shirt" 48 %}

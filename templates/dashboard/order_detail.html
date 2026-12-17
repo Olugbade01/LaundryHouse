@@ -60,25 +60,40 @@
       </form>
     </div></div>
     {% endif %}
+
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="h6 text-muted">Progress</h2>
+      {% include "includes/status_stepper.html" %}
+    </div></div>
   </div>
 
   <div class="col-12 col-lg-7">
     <div class="card mb-3"><div class="card-body">
       <h2 class="h6 text-muted">Money</h2>
       <div class="row text-center mb-3">
-        <div class="col"><div class="small text-muted">Total</div><div class="fw-semibold">{{ order.total|naira }}</div></div>
-        <div class="col"><div class="small text-muted">Paid</div><div class="fw-semibold">{{ order.net_paid|naira }}</div></div>
-        <div class="col"><div class="small text-muted">Balance</div>
-          <div class="fw-bold {% if order.balance > 0 %}text-danger{% else %}text-success{% endif %}">{{ order.balance|naira }}</div></div>
+        <div class="col"><div class="small text-muted">Total</div><div class="fw-semibold money">{{ order.total|naira }}</div></div>
+        <div class="col"><div class="small text-muted">Paid</div><div class="fw-semibold money">{{ order.net_paid|naira }}</div></div>
       </div>
 
       {% if can_take_payment %}
-      <form method="post" action="{% url 'dashboard:payment_add' order.order_number %}" class="row g-2 mb-3">{% csrf_token %}
-        <div class="col-6 col-sm-4">{{ payment_form.amount|with_class:"form-control" }}</div>
-        <div class="col-6 col-sm-4">{{ payment_form.method|with_class:"form-select" }}</div>
-        <div class="col-12 col-sm-4">{{ payment_form.reference|with_class:"form-control" }}</div>
-        <div class="col-12"><button class="btn btn-success">Record payment</button></div>
+      <form method="post" action="{% url 'dashboard:payment_add' order.order_number %}" class="pay-inset">{% csrf_token %}
+        <div class="row g-2">
+          <div class="col-6 col-sm-4">{{ payment_form.amount|with_class:"form-control" }}</div>
+          <div class="col-6 col-sm-4">{{ payment_form.method|with_class:"form-select" }}</div>
+          <div class="col-12 col-sm-4">{{ payment_form.reference|with_class:"form-control" }}</div>
+          <div class="col-12"><button class="btn btn-success">Record payment</button></div>
+        </div>
       </form>
+      {% endif %}
+      {% if order.status != "cancelled" %}
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <span class="small text-muted">Balance</span>
+        {% if order.balance > 0 %}
+          <span class="pay-chip pay-chip-due">{% icon "wallet" 14 %} {{ order.balance|naira }} owed</span>
+        {% else %}
+          <span class="pay-chip pay-chip-clear">{% icon "check" 14 %} settled</span>
+        {% endif %}
+      </div>
       {% endif %}
 
       {% if transactions %}
@@ -98,7 +113,7 @@
               </td>
               <td class="text-end">{{ t.amount|naira }}</td>
               <td class="text-end text-nowrap">
-                {% if t.receipt %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'dashboard:receipt' t.receipt.receipt_number %}">{{ t.receipt.receipt_number }}</a>{% endif %}
+                {% if t.receipt %}<a class="receipt-chip" href="{% url 'dashboard:receipt' t.receipt.receipt_number %}">{{ t.receipt.receipt_number }}</a>{% endif %}
                 {% if can_reverse and t.kind != 'reversal' and not t.is_reversed %}
                   <a class="btn btn-sm btn-outline-danger" href="{% url 'dashboard:transaction_reverse' order.order_number t.pk %}">Reverse</a>
                 {% endif %}
@@ -132,7 +147,7 @@
               <td class="text-end text-nowrap">
                 <a class="btn btn-sm btn-outline-secondary" href="{% url 'dashboard:item_edit' order.order_number item.pk %}">Edit</a>
                 <form method="post" action="{% url 'dashboard:item_remove' order.order_number item.pk %}" class="d-inline"
-                      onsubmit="return confirm('Remove this item?')">{% csrf_token %}
+                      data-confirm="Remove this item?">{% csrf_token %}
                   <button class="btn btn-sm btn-outline-danger">Remove</button>
                 </form>
               </td>

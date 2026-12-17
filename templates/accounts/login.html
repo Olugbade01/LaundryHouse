@@ -1,7 +1,6 @@
-{% extends "base.html" %}{% load static %}
+{% extends "accounts/auth_base.html" %}{% load static %}
 {% block title %}Log in | {{ block.super }}{% endblock %}
-{% block content %}
-<div class="form-narrow">
+{% block auth_form %}
   <img class="auth-mark" src="{% static 'img/photos/logo-photo.jpg' %}" alt="{{ BUSINESS_NAME }}">
   <h1 class="h3 mb-3 text-center">Log in</h1>
   <form method="post">{% csrf_token %}
@@ -13,5 +12,4 @@
   <p class="text-center">New here? <a href="{% url 'register' %}">Create an account</a></p>
   <p class="text-center small text-muted">Created an account but can't log in?
      <a href="{% url 'verify_email' %}">Verify your email</a> first.</p>
-</div>
 {% endblock %}
