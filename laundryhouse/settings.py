@@ -252,7 +252,18 @@ SITE_URL = env("SITE_URL", default=f"https://{RENDER_HOSTNAME}" if RENDER_HOSTNA
 
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Adewumi LaundryHouse <no-reply@localhost>")
 
-if env("EMAIL_HOST", default=""):
+if env("BREVO_API_KEY", default=""):
+    # Brevo HTTP API (works on Render free plan — no SMTP ports needed).
+    INSTALLED_APPS += ["anymail"]
+    MAILERS = {
+        "default": {
+            "BACKEND": "anymail.backends.brevo.EmailBackend",
+        },
+    }
+    ANYMAIL = {
+        "BREVO_API_KEY": env("BREVO_API_KEY"),
+    }
+elif env("EMAIL_HOST", default=""):
     MAILERS = {
         "default": {
             "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
@@ -261,10 +272,7 @@ if env("EMAIL_HOST", default=""):
                 "port": env.int("EMAIL_PORT", default=587),
                 "username": env("EMAIL_HOST_USER"),
                 "password": env("EMAIL_HOST_PASSWORD"),
-                # Port 465 uses SSL directly; port 587 uses STARTTLS.
-                # Render's free plan blocks 587; use 465 with use_ssl instead.
-                "use_tls": env.int("EMAIL_PORT", default=587) == 587,
-                "use_ssl": env.int("EMAIL_PORT", default=587) == 465,
+                "use_tls": True,
                 "timeout": 15,
             },
         },
