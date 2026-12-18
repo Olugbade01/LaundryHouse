@@ -4,7 +4,6 @@ All changes go through these functions; views must not touch User directly.
 """
 
 from django.conf import settings
-from django.contrib.auth.forms import PasswordResetForm
 from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
@@ -88,16 +87,34 @@ def send_staff_reset(actor, staff_user, request=None):
 
 
 def _send_reset_link(user, request=None):
-    """Send a Django password-reset email to `user`. Uses the same templates as the public reset."""
-    form = PasswordResetForm(data={"email": user.email})
-    if form.is_valid():
-        form.save(
-            request=request,
-            use_https=(request.is_secure() if request else False),
-            email_template_name="accounts/emails/password_reset_body.txt",
-            subject_template_name="accounts/emails/password_reset_subject.txt",
-            extra_email_context={"business_name": settings.BUSINESS_NAME},
-        )
+    """
+    Send a password-setup email directly to `user`.
+    Django's PasswordResetForm skips accounts with no usable password, so we
+    build the token and send the email ourselves using the same templates.
+    """
+    from django.contrib.auth.tokens import default_token_generator
+    from django.core.mail import send_mail
+    from django.template.loader import render_to_string
+    from django.utils.encoding import force_bytes
+    from django.utils.http import urlsafe_base64_encode
+
+    use_https = request.is_secure() if request else True
+    protocol = "https" if use_https else "http"
+    domain = request.get_host() if request else settings.SITE_URL.split("//", 1)[-1].rstrip("/")
+
+    context = {
+        "email": user.email,
+        "domain": domain,
+        "site_name": settings.BUSINESS_NAME,
+        "uid": urlsafe_base64_encode(force_bytes(user.pk)),
+        "user": user,
+        "token": default_token_generator.make_token(user),
+        "protocol": protocol,
+        "business_name": settings.BUSINESS_NAME,
+    }
+    subject = render_to_string("accounts/emails/password_reset_subject.txt", context).strip()
+    body = render_to_string("accounts/emails/password_reset_body.txt", context)
+    send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [user.email])
 
 
 @transaction.atomic
