@@ -103,7 +103,7 @@
           <tbody>
           {% for t in transactions %}
             <tr class="{% if t.is_reversed or t.kind == 'reversal' %}text-muted{% endif %}">
-              <td class="small">{{ t.recorded_at|date:"j M, H:i" }}<div>{{ t.recorded_by.full_name }}</div></td>
+              <td class="small">{{ t.recorded_at|date:"j M, H:i" }}<div><span class="badge text-bg-secondary">{{ t.recorded_by.full_name }}</span></div></td>
               <td class="small">
                 {{ t.get_kind_display }}{% if t.method %} · {{ t.get_method_display }}{% endif %}
                 {% if t.reference %}<div>Ref: {{ t.reference }}</div>{% endif %}

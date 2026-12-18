@@ -32,6 +32,7 @@ urlpatterns = [
          name="transaction_reverse"),
     path("receipts/<str:receipt_number>/", views.receipt, name="receipt"),
     path("website/", views.website_edit, name="website_edit"),
+    path("registrations/", views.registrations, name="registrations"),
     path("diagnostics/", views.diagnostics, name="diagnostics"),
     path("services/", views.service_list, name="service_list"),
     path("services/item-types/add/", views.item_type_add, name="item_type_add"),

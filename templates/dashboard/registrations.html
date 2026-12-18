@@ -1,0 +1,50 @@
+{% extends "base.html" %}{% load core_tags %}
+{% block title %}Customer registrations | {{ block.super }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1 class="h3 mb-0">Customer registrations</h1>
+</div>
+
+{% if customers %}
+<div class="table-responsive">
+  <table class="table table-hover align-middle">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Email</th>
+        <th>Phone</th>
+        <th>Joined</th>
+        <th>Email verified</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for customer in customers %}
+      <tr>
+        <td><strong>{{ customer.full_name }}</strong></td>
+        <td>{{ customer.email }}</td>
+        <td>{{ customer.phone|phone_display }}</td>
+        <td class="text-nowrap small">{{ customer.date_joined|date:"j M Y, H:i" }}</td>
+        <td class="text-nowrap small">
+          {% if customer.email_verified_at %}
+            <span class="badge text-bg-success">Verified {{ customer.email_verified_at|date:"j M Y" }}</span>
+          {% else %}
+            <span class="badge text-bg-warning">Not verified</span>
+          {% endif %}
+        </td>
+        <td>
+          {% if customer.is_active %}
+            <span class="badge text-bg-success">Active</span>
+          {% else %}
+            <span class="badge text-bg-secondary">Inactive</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+  <p class="text-muted">No customer accounts yet.</p>
+{% endif %}
+{% endblock %}

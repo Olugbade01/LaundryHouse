@@ -66,6 +66,7 @@ def overview():
         "processing": by_status.get(S.PROCESSING, 0),
         "ready": by_status.get(S.READY, 0),
         "links_waiting": GuestLinkRequest.objects.filter(status=GuestLinkRequest.Status.AWAITING_STAFF).count(),
+        "new_customers": recent_registrations(limit=1000).count(),
     }
 
 
@@ -128,3 +129,15 @@ def storage_info(order):
     """The storage dict for one order, or None if it isn't finished and waiting for collection."""
     found = _waiting_in_shop().filter(pk=order.pk).exclude(ready_at=None).values_list("ready_at", flat=True).first()
     return storage_status(found) if found else None
+
+
+def recent_registrations(limit=50):
+    """Customer accounts ordered by most recently joined. Owner dashboard only."""
+    from apps.accounts.models import User
+    from apps.accounts.roles import OWNER, STAFF
+    return (
+        User.objects
+        .exclude(groups__name__in=[OWNER, STAFF])
+        .exclude(is_superuser=True)
+        .order_by("-date_joined")[:limit]
+    )

@@ -49,6 +49,7 @@ def home(request):
         "ready_to_close": queries.ready_to_close()[:20],
         "whatsapp_to_send": queries.whatsapp_to_send()[:20],
         "storage_due": queries.storage_due(),
+        "recent_registrations": queries.recent_registrations(limit=5) if request.user.has_perm("accounts.manage_staff") else [],
     })
 
 
@@ -615,7 +616,11 @@ def link_decide(request, request_id):
 # ---------- Website details ----------
 
 @owner_required
-def website_edit(request):
+def registrations(request):
+    """Owner only. All customer accounts, newest first, with active/inactive status."""
+    from apps.dashboard.queries import recent_registrations
+    customers = recent_registrations(limit=200)
+    return render(request, "dashboard/registrations.html", {"customers": customers})
     """The owner fills in what the public website shows. Blank fields are hidden there."""
     from apps.website.forms import SiteProfileForm
     from apps.website.models import SiteProfile

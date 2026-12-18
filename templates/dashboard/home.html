@@ -60,7 +60,47 @@
       </div>
     </div></a>
   </div>
+  {% if recent_registrations is not None %}
+  <div class="col-12 col-sm-6 col-xl-3">
+    <a class="card h-100 text-decoration-none" href="{% url 'dashboard:registrations' %}"><div class="card-body stat">
+      <span class="stat-icon teal">{% icon "user" 22 %}</span>
+      <div>
+        <div class="stat-label">Registered customers</div>
+        <div class="stat-value">{{ stats.new_customers }}</div>
+        <div class="small text-muted">total accounts</div>
+      </div>
+    </div></a>
+  </div>
+  {% endif %}
 </div>
+
+{% if recent_registrations %}
+<h2 class="section-title d-flex align-items-center gap-2">{% icon "user" %}Recent registrations</h2>
+<div class="list-group mb-4">
+  {% for customer in recent_registrations %}
+  <div class="list-group-item d-flex justify-content-between align-items-center">
+    <div>
+      <strong>{{ customer.full_name }}</strong>
+      <div class="small text-muted">{{ customer.email }}{% if customer.phone %} · {{ customer.phone|phone_display }}{% endif %}</div>
+      <div class="small text-muted">Joined {{ customer.date_joined|date:"j M Y, H:i" }}</div>
+    </div>
+    <div class="d-flex flex-column gap-1 align-items-end">
+      {% if customer.is_active %}
+        <span class="badge text-bg-success">Active</span>
+      {% else %}
+        <span class="badge text-bg-secondary">Inactive</span>
+      {% endif %}
+      {% if customer.email_verified_at %}
+        <span class="badge text-bg-success">Email verified</span>
+      {% else %}
+        <span class="badge text-bg-warning">Unverified</span>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+<div class="mb-4"><a class="btn btn-outline-secondary btn-sm" href="{% url 'dashboard:registrations' %}">View all registrations</a></div>
+{% endif %}
 
 {% if whatsapp_to_send %}
 <h2 class="section-title d-flex align-items-center gap-2">{% icon "chat" %}WhatsApp messages to send</h2>

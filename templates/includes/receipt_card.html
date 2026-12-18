@@ -19,7 +19,7 @@
     {% if receipt.transaction.reason %}<tr><th>Reason</th><td class="text-end">{{ receipt.transaction.reason }}</td></tr>{% endif %}
     <tr><th>Order total</th><td class="text-end">{{ receipt.order_total_at_issue|naira }}</td></tr>
     <tr><th>Balance after this</th><td class="text-end">{{ receipt.balance_after|naira }}</td></tr>
-    <tr><th>{% if receipt.kind == "refund" %}Authorised by{% else %}Received by{% endif %}</th><td class="text-end">{{ receipt.issued_by.full_name }}</td></tr>
+    <tr><th>{% if receipt.kind == "refund" %}Authorised by{% else %}Received by{% endif %}</th><td class="text-end">{{ receipt.issued_by.full_name }}<br><span class="small text-muted">{{ receipt.transaction.recorded_by.full_name }}</span></td></tr>
   </table>
   {% if receipt.transaction.is_reversed %}
     <div class="alert alert-warning small">This {{ receipt.get_kind_display|lower }} was later reversed on {{ receipt.transaction.reversed_by.recorded_at|date:"j M Y" }}.</div>
