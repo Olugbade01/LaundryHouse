@@ -53,11 +53,15 @@ def create_staff(actor, *, full_name, email, phone="", request=None):
             raise ValidationError(str(exc)) from exc
 
     # Unusable password: they must set one via the reset link.
+    # email_verified_at is set now so PasswordResetForm (which checks
+    # user_can_authenticate) will actually send the setup email.
+    # The owner typed the address, so it is trusted from the start.
     staff = User.objects.create_user(
         email,
         password=None,
         full_name=full_name.strip(),
         phone=cleaned_phone,
+        email_verified_at=timezone.now(),
     )
     staff.groups.add(Group.objects.get(name=STAFF))
     record("account.staff_created", actor=actor, obj=staff,
