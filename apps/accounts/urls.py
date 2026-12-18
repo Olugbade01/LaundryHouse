@@ -1,5 +1,5 @@
 from django.contrib.auth import views as auth_views
-from django.urls import path
+from django.urls import include, path
 
 from . import views
 
@@ -27,4 +27,6 @@ urlpatterns = [
         ),
         name="password_reset_complete",
     ),
+    # Google OAuth2
+    path("social/", include("social_django.urls", namespace="social")),
 ]

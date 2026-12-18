@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "axes",
+    "social_django",
     # Project apps
     "apps.core",
     "apps.accounts",
@@ -149,6 +150,7 @@ if "test" in sys.argv[1:2]:
 AUTHENTICATION_BACKENDS = [
     "axes.backends.AxesStandaloneBackend",  # must be first: refuses locked-out logins
     "apps.accounts.backends.VerifiedEmailBackend",
+    "social_core.backends.google.GoogleOAuth2",
 ]
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "portal:start"  # staff go on to the dashboard, customers to their orders
@@ -170,6 +172,34 @@ AXES_CLIENT_IP_CALLABLE = "apps.core.ratelimit.client_ip"
 # proxy, e.g. HTTP_CF_CONNECTING_IP. Empty = the direct connection address (REMOTE_ADDR).
 # Only set this to a header the proxy always overwrites, or visitors could fake their address.
 CLIENT_IP_HEADER = env("CLIENT_IP_HEADER", default="")
+
+
+# Google OAuth2 (social-auth-app-django). Credentials from Google Cloud Console.
+SOCIAL_AUTH_GOOGLE_OAUTH2_KEY = env("GOOGLE_OAUTH2_CLIENT_ID", default="")
+SOCIAL_AUTH_GOOGLE_OAUTH2_SECRET = env("GOOGLE_OAUTH2_CLIENT_SECRET", default="")
+# Only request email and basic profile — the minimum needed.
+SOCIAL_AUTH_GOOGLE_OAUTH2_SCOPE = [
+    "https://www.googleapis.com/auth/userinfo.email",
+    "https://www.googleapis.com/auth/userinfo.profile",
+]
+# Use our custom pipeline that creates/links accounts properly.
+SOCIAL_AUTH_PIPELINE = (
+    "social_core.pipeline.social_auth.social_details",
+    "social_core.pipeline.social_auth.social_uid",
+    "social_core.pipeline.social_auth.auth_allowed",
+    "social_core.pipeline.social_auth.social_user",
+    "social_core.pipeline.user.get_username",
+    "apps.accounts.social_pipeline.get_or_create_user",   # custom: find by email or create
+    "social_core.pipeline.social_auth.associate_user",
+    "social_core.pipeline.social_auth.load_extra_data",
+    "apps.accounts.social_pipeline.mark_email_verified",  # custom: set email_verified_at
+)
+SOCIAL_AUTH_LOGIN_REDIRECT_URL = "portal:start"
+SOCIAL_AUTH_NEW_USER_REDIRECT_URL = "portal:start"
+SOCIAL_AUTH_LOGIN_ERROR_URL = "login"
+# Store the OAuth state in the session, not the database (simpler, no extra table needed).
+SOCIAL_AUTH_STRATEGY = "social_django.strategy.DjangoStrategy"
+SOCIAL_AUTH_STORAGE = "social_django.models.DjangoStorage"
 
 
 # Cache in PostgreSQL (used by rate limits). Create once with: python manage.py createcachetable
@@ -231,13 +261,13 @@ SECURE_CSP = {
     "default-src": [CSP.SELF],
     "script-src": [CSP.SELF],
     "style-src": [CSP.SELF, CSP.UNSAFE_INLINE],
-    "img-src": [CSP.SELF, "data:", "maps.gstatic.com", "*.googleapis.com"],
+    "img-src": [CSP.SELF, "data:", "maps.gstatic.com", "*.googleapis.com", "*.googleusercontent.com"],
     "font-src": [CSP.SELF],
     "connect-src": [CSP.SELF],
-    "frame-src": ["https://maps.google.com"],
+    "frame-src": ["https://maps.google.com", "https://accounts.google.com"],
     "object-src": [CSP.NONE],
     "base-uri": [CSP.SELF],
-    "form-action": [CSP.SELF],
+    "form-action": [CSP.SELF, "https://accounts.google.com"],
     "frame-ancestors": [CSP.NONE],
 }
 # The Django admin lives at a less guessable address when hosted (still protected by login lockouts).

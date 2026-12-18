@@ -616,11 +616,7 @@ def link_decide(request, request_id):
 # ---------- Website details ----------
 
 @owner_required
-def registrations(request):
-    """Owner only. All customer accounts, newest first, with active/inactive status."""
-    from apps.dashboard.queries import recent_registrations
-    customers = recent_registrations(limit=200)
-    return render(request, "dashboard/registrations.html", {"customers": customers})
+def website_edit(request):
     """The owner fills in what the public website shows. Blank fields are hidden there."""
     from apps.website.forms import SiteProfileForm
     from apps.website.models import SiteProfile
@@ -632,6 +628,14 @@ def registrations(request):
         messages.success(request, "Website details saved.")
         return redirect("dashboard:website_edit")
     return render(request, "dashboard/website_edit.html", {"form": form})
+
+
+@owner_required
+def registrations(request):
+    """Owner only. All customer accounts, newest first, with active/inactive status."""
+    from apps.dashboard.queries import recent_registrations
+    customers = recent_registrations(limit=200)
+    return render(request, "dashboard/registrations.html", {"customers": customers})
 
 
 # ---------- Owner: staff management ----------
