@@ -8,4 +8,6 @@ urlpatterns = [
     path("services-and-pricing/", views.prices, name="prices"),
     path("services-and-pricing/<slug:slug>/", views.service_detail, name="service_detail"),
     path("contact/", views.contact, name="contact"),
+    path("privacy/", views.privacy, name="privacy"),
+    path("terms/", views.terms, name="terms"),
 ]

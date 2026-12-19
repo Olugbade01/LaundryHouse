@@ -339,3 +339,11 @@ def contact(request):
 def about(request):
     services = Service.objects.filter(is_active=True).order_by("display_order", "name")
     return render(request, "website/about.html", {"services": services})
+
+
+def privacy(request):
+    return render(request, "website/privacy.html")
+
+
+def terms(request):
+    return render(request, "website/terms.html")

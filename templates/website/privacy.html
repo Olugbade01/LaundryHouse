@@ -1,0 +1,77 @@
+{% extends "base.html" %}{% load static %}
+{% block title %}Privacy Policy | {{ block.super }}{% endblock %}
+{% block content %}
+<div class="container py-5" style="max-width: 48rem">
+
+  <h1 class="mb-1">Privacy Policy</h1>
+  <p class="text-muted small mb-5">Last updated: December 2026</p>
+
+  <p>This Privacy Policy explains how <strong>{{ BUSINESS_NAME }}</strong> ("we", "our", "us") collects, uses, and protects the information you give us when you use our website or bring laundry to our shop. We take your privacy seriously and will never sell your data.</p>
+
+  <h2 class="h5 mt-5 mb-3">1. Information we collect</h2>
+  <p><strong>When you create an account:</strong> your name, email address, and phone number.</p>
+  <p><strong>When you place an order:</strong> your name, phone number, and email address. If you choose to give a WhatsApp number for notifications, we store that too.</p>
+  <p><strong>When you sign in with Google:</strong> your name and email address as returned by Google. We do not receive your Google password.</p>
+  <p><strong>Automatically:</strong> your IP address, used only for rate-limiting (to prevent abuse of our login and registration pages). We do not use cookies for tracking or advertising.</p>
+
+  <h2 class="h5 mt-5 mb-3">2. How we use your information</h2>
+  <ul>
+    <li class="mb-2">To create and manage your account.</li>
+    <li class="mb-2">To process your laundry orders and record payments.</li>
+    <li class="mb-2">To send you order notifications by email (when your order is received, ready for collection, paid for, cancelled, or refunded).</li>
+    <li class="mb-2">To send WhatsApp messages about your order if you have provided a WhatsApp number and our staff have sent you one.</li>
+    <li class="mb-2">To verify your email address so your account is secure.</li>
+    <li class="mb-2">To issue numbered receipts and refund slips as a permanent record of payments.</li>
+    <li class="mb-2">To allow you to track your orders and view your payment history online.</li>
+    <li class="mb-2">To protect the service from abuse (rate limiting and login lockout).</li>
+  </ul>
+  <p>We do not use your information for marketing, profiling, or advertising of any kind.</p>
+
+  <h2 class="h5 mt-5 mb-3">3. How we store your information</h2>
+  <p>Your data is stored in a PostgreSQL database hosted by <a href="https://neon.tech" target="_blank" rel="noopener">Neon</a> in Frankfurt, Germany, on servers operated by Amazon Web Services. The application is hosted by <a href="https://render.com" target="_blank" rel="noopener">Render</a>. Nightly encrypted backups are stored on <a href="https://www.backblaze.com" target="_blank" rel="noopener">Backblaze B2</a>.</p>
+  <p>All connections to our website use HTTPS (encrypted). Passwords are stored as one-way hashes and cannot be read by anyone, including us. Financial records (transactions, receipts) are permanent and cannot be edited or deleted — this is a legal requirement for accounting records.</p>
+
+  <h2 class="h5 mt-5 mb-3">4. Who we share your information with</h2>
+  <p>We do not sell, rent, or share your personal information with third parties for their own purposes. We share data only with the services that run this website:</p>
+  <ul>
+    <li class="mb-2"><strong>Neon</strong> — database hosting (Frankfurt, Germany)</li>
+    <li class="mb-2"><strong>Render</strong> — application hosting (Frankfurt, Germany)</li>
+    <li class="mb-2"><strong>Brevo</strong> — email delivery for order notifications and account verification</li>
+    <li class="mb-2"><strong>Google</strong> — only if you choose to sign in with Google; Google returns your name and email to us</li>
+    <li class="mb-2"><strong>Backblaze</strong> — encrypted backup storage</li>
+  </ul>
+
+  <h2 class="h5 mt-5 mb-3">5. How long we keep your information</h2>
+  <p>We keep your account and order records for as long as you have an account with us and for a reasonable period afterwards for accounting and legal purposes. Financial records (transactions and receipts) are kept permanently as required by Nigerian financial regulations.</p>
+  <p>If you would like your account deactivated, contact us at {% if site.email %}<a href="mailto:{{ site.email }}">{{ site.email }}</a>{% else %}the email address on our Contact page{% endif %}. We will deactivate your account. Because order and financial records are linked to your account, we cannot delete them, but a deactivated account cannot log in.</p>
+
+  <h2 class="h5 mt-5 mb-3">6. Your rights</h2>
+  <p>You have the right to:</p>
+  <ul>
+    <li class="mb-2">Access the personal information we hold about you.</li>
+    <li class="mb-2">Correct inaccurate information — you can update your name and phone number in your account settings.</li>
+    <li class="mb-2">Request deactivation of your account.</li>
+    <li class="mb-2">Ask what data we hold about you.</li>
+  </ul>
+  <p>To exercise any of these rights, contact us at {% if site.email %}<a href="mailto:{{ site.email }}">{{ site.email }}</a>{% else %}the email address on our Contact page{% endif %}.</p>
+
+  <h2 class="h5 mt-5 mb-3">7. Cookies</h2>
+  <p>We use one session cookie to keep you logged in. It is set only when you log in and is deleted when you log out or close your browser. We do not use advertising cookies, analytics cookies, or any third-party tracking cookies.</p>
+
+  <h2 class="h5 mt-5 mb-3">8. Children</h2>
+  <p>Our service is not directed at children under 13. We do not knowingly collect personal information from children.</p>
+
+  <h2 class="h5 mt-5 mb-3">9. Changes to this policy</h2>
+  <p>If we make significant changes to this policy, we will update the date at the top of this page. Continued use of the service after a change means you accept the updated policy.</p>
+
+  <h2 class="h5 mt-5 mb-3">10. Contact</h2>
+  <p>If you have any questions about this Privacy Policy, contact us:</p>
+  {% if site.email %}<p><a href="mailto:{{ site.email }}">{{ site.email }}</a></p>{% endif %}
+  {% if site.phone %}<p>{{ site.phone }}</p>{% endif %}
+  {% if site.address %}<p>{{ site.address|linebreaksbr }}</p>{% endif %}
+  {% if not site.email and not site.phone and not site.address %}
+    <p><a href="{% url 'contact' %}">Contact us here</a></p>
+  {% endif %}
+
+</div>
+{% endblock %}

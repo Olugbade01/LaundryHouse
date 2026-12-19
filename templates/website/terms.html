@@ -1,0 +1,75 @@
+{% extends "base.html" %}{% load static %}
+{% block title %}Terms of Service | {{ block.super }}{% endblock %}
+{% block content %}
+<div class="container py-5" style="max-width: 48rem">
+
+  <h1 class="mb-1">Terms of Service</h1>
+  <p class="text-muted small mb-5">Last updated: December 2026</p>
+
+  <p>These Terms of Service govern your use of the <strong>{{ BUSINESS_NAME }}</strong> website and laundry services. By creating an account or placing an order, you agree to these terms.</p>
+
+  <h2 class="h5 mt-5 mb-3">1. Our service</h2>
+  <p>{{ BUSINESS_NAME }} provides laundry services including washing, ironing, dry cleaning, stain removal, and related garment care. We operate from our shop in Ilorin, Nigeria.</p>
+  <p>Our website allows you to track your orders, view receipts, receive notifications, and manage your account. It is a tool to support the physical laundry service — not a standalone online service.</p>
+
+  <h2 class="h5 mt-5 mb-3">2. Your account</h2>
+  <p>To use the customer portal you must create an account with a valid email address and verify it. You are responsible for keeping your password confidential and for all activity under your account.</p>
+  <p>If you sign in with Google, you authorise us to receive your name and email address from Google to create or access your account.</p>
+  <p>We may deactivate accounts that are inactive, used fraudulently, or in violation of these terms.</p>
+
+  <h2 class="h5 mt-5 mb-3">3. Orders</h2>
+  <p><strong>Drop-off:</strong> When you bring items to us, our staff will count and record every item with you present. You will receive a numbered drop-off ticket. Keep this ticket — it is your reference for tracking and collection.</p>
+  <p><strong>Prices:</strong> Prices are per item as shown on our website and price list. The total on your order is calculated from the items and quantities recorded at drop-off. We do not change prices on existing orders without telling you first.</p>
+  <p><strong>Express service:</strong> If your order is marked express, an additional percentage charge applies. The current express percentage is shown on our prices page.</p>
+  <p><strong>Collection:</strong> Items are released to whoever presents the drop-off ticket or can verify their identity as the account holder. You must collect your items within three months of them being marked ready. After three months, a fresh service charge may apply.</p>
+  <p><strong>Cancellations:</strong> An order can only be cancelled if no items have been handed over and any payments have been refunded first. Cancellations are handled by the shop owner.</p>
+
+  <h2 class="h5 mt-5 mb-3">4. Payments</h2>
+  <p>We accept cash, bank transfer, and POS payments. Payment is due on or before collection. Part-payments are accepted.</p>
+  <p>Every payment is recorded and a numbered receipt is issued. Refunds are issued by the shop owner and a numbered refund slip is provided. Keep your receipts — they are your proof of payment.</p>
+  <p>We do not accept overpayments. If the amount tendered exceeds the balance, change will be given or the payment will be adjusted.</p>
+
+  <h2 class="h5 mt-5 mb-3">5. Care of garments</h2>
+  <p>We handle all garments with reasonable care using appropriate methods for each fabric type. We will inform you at drop-off if we have any concerns about an item.</p>
+  <p>We are not liable for pre-existing damage, fading, shrinkage caused by worn or delicate fabrics, or damage to items with missing or incorrect care labels.</p>
+  <p>If we damage an item through our own negligence, we will discuss a fair remedy with you. Our liability is limited to the reasonable cost of repair or replacement of the specific item.</p>
+
+  <h2 class="h5 mt-5 mb-3">6. Uncollected items</h2>
+  <p>Items not collected within three months of being marked ready may be subject to a fresh service charge or, after a reasonable notice period, may be donated to charity or disposed of. We will make reasonable efforts to contact you before taking any such action.</p>
+
+  <h2 class="h5 mt-5 mb-3">7. Guest orders</h2>
+  <p>You may place an order without creating an account (a guest order). Guest orders are tracked by order number and phone number. You can link a guest order to your account after creating one, subject to identity verification.</p>
+
+  <h2 class="h5 mt-5 mb-3">8. Notifications</h2>
+  <p>By creating an account with a verified email, you agree to receive transactional emails about your orders (order received, ready for collection, payment confirmed, cancellation, refund). These are service notifications, not marketing emails. You can stop receiving them by deactivating your account.</p>
+
+  <h2 class="h5 mt-5 mb-3">9. Acceptable use</h2>
+  <p>You must not use our website to:</p>
+  <ul>
+    <li class="mb-2">Attempt to access another customer's orders or account.</li>
+    <li class="mb-2">Submit false information.</li>
+    <li class="mb-2">Interfere with the operation of the website.</li>
+    <li class="mb-2">Attempt to abuse our rate limits or authentication systems.</li>
+  </ul>
+
+  <h2 class="h5 mt-5 mb-3">10. Limitation of liability</h2>
+  <p>Our website is provided "as is". We make reasonable efforts to keep it available but do not guarantee uninterrupted access. We are not liable for losses arising from website downtime, delays in notifications, or errors in order tracking information.</p>
+  <p>Our total liability to you in connection with any order is limited to the amount paid for that order.</p>
+
+  <h2 class="h5 mt-5 mb-3">11. Changes to these terms</h2>
+  <p>We may update these terms from time to time. The updated date at the top of this page will reflect any changes. Continued use of our service after a change means you accept the updated terms.</p>
+
+  <h2 class="h5 mt-5 mb-3">12. Governing law</h2>
+  <p>These terms are governed by the laws of the Federal Republic of Nigeria. Any disputes will be subject to the jurisdiction of the courts of Kwara State, Nigeria.</p>
+
+  <h2 class="h5 mt-5 mb-3">13. Contact</h2>
+  <p>If you have questions about these terms, contact us:</p>
+  {% if site.email %}<p><a href="mailto:{{ site.email }}">{{ site.email }}</a></p>{% endif %}
+  {% if site.phone %}<p>{{ site.phone }}</p>{% endif %}
+  {% if site.address %}<p>{{ site.address|linebreaksbr }}</p>{% endif %}
+  {% if not site.email and not site.phone and not site.address %}
+    <p><a href="{% url 'contact' %}">Contact us here</a></p>
+  {% endif %}
+
+</div>
+{% endblock %}

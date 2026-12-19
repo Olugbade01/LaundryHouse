@@ -100,6 +100,8 @@
           {% if site.show_prices %}<div><a href="{% url 'prices' %}">Prices</a></div>{% endif %}
           <div><a href="{% url 'about' %}">About us</a></div>
           <div><a href="{% url 'contact' %}">Contact</a></div>
+          <div><a href="{% url 'privacy' %}">Privacy Policy</a></div>
+          <div><a href="{% url 'terms' %}">Terms of Service</a></div>
         </div>
         <div class="col-6 col-md-4 small">
           {% if site.phone %}<div><a href="tel:{{ site.phone }}">Call us: {{ site.phone|phone_display }}</a></div>{% endif %}
