@@ -1,0 +1,287 @@
+{% extends "base.html" %}{% load core_tags %}
+{% block title %}Place an order | {{ block.super }}{% endblock %}
+
+{% block content %}
+<p><a href="{% url 'portal:orders' %}">&larr; My orders</a></p>
+<div class="page-head">
+  <h1 class="h3 mb-0">Place an order</h1>
+</div>
+
+<p class="text-muted">Choose your items and how you'd like to drop off your laundry. Payment is at the shop by bank transfer or cash.</p>
+
+<form method="post" id="place-order-form" novalidate>
+  {% csrf_token %}
+  {{ item_formset.management_form }}
+
+  {% if form.non_field_errors %}
+    <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+  {% endif %}
+
+  {# --- Delivery type --- #}
+  <div class="card mb-3">
+    <div class="card-header fw-semibold">Drop-off method</div>
+    <div class="card-body">
+      {% for radio in form.delivery_type %}
+        <div class="form-check mb-2">
+          {{ radio.tag }}
+          <label class="form-check-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
+        </div>
+      {% endfor %}
+      {% if form.delivery_type.errors %}
+        <div class="invalid-feedback d-block">{{ form.delivery_type.errors }}</div>
+      {% endif %}
+
+      <div id="address-section" class="mt-3" style="display:none">
+        <label class="form-label fw-semibold" for="{{ form.delivery_address.id_for_label }}">
+          {{ form.delivery_address.label }}
+        </label>
+        <textarea class="form-control{% if form.delivery_address.errors %} is-invalid{% endif %}"
+                  name="{{ form.delivery_address.html_name }}"
+                  id="{{ form.delivery_address.id_for_label }}"
+                  rows="3"
+                  placeholder="Street, area, city">{{ form.delivery_address.value|default_if_none:"" }}</textarea>
+        <div class="form-text">{{ form.delivery_address.help_text }}</div>
+        {% if form.delivery_address.errors %}
+          <div class="invalid-feedback">{{ form.delivery_address.errors }}</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  {# --- Items --- #}
+  <div class="card mb-3">
+    <div class="card-header fw-semibold">Items</div>
+    <div class="card-body">
+      {% if item_formset.non_form_errors %}
+        <div class="alert alert-danger">{{ item_formset.non_form_errors }}</div>
+      {% endif %}
+
+      <div id="item-rows">
+        {% for item_form in item_formset %}
+          <div class="item-row border rounded p-3 mb-3 position-relative">
+            {% if item_formset.total_form_count > 1 %}
+              <button type="button" class="btn btn-sm btn-outline-danger remove-row position-absolute top-0 end-0 m-2">Remove</button>
+            {% endif %}
+
+            <div class="row g-2">
+              <div class="col-12 col-md-4">
+                <label class="form-label" for="{{ item_form.item_type.id_for_label }}">Item type</label>
+                <select class="form-select item-type-select{% if item_form.item_type.errors %} is-invalid{% endif %}"
+                        name="{{ item_form.item_type.html_name }}"
+                        id="{{ item_form.item_type.id_for_label }}"
+                        required>
+                  <option value="">Select item type</option>
+                  {% for it in item_types %}
+                    <option value="{{ it.pk }}"
+                      {% if item_form.item_type.value|stringformat:"s" == it.pk|stringformat:"s" %}selected{% endif %}>
+                      {{ it.name }}
+                    </option>
+                  {% endfor %}
+                </select>
+                {% if item_form.item_type.errors %}
+                  <div class="invalid-feedback">{{ item_form.item_type.errors }}</div>
+                {% endif %}
+              </div>
+
+              <div class="col-12 col-md-4">
+                <label class="form-label" for="{{ item_form.service.id_for_label }}">Service</label>
+                <select class="form-select service-select{% if item_form.service.errors %} is-invalid{% endif %}"
+                        name="{{ item_form.service.html_name }}"
+                        id="{{ item_form.service.id_for_label }}"
+                        required>
+                  <option value="">Select service</option>
+                  {% for svc in services %}
+                    <option value="{{ svc.pk }}"
+                      {% if item_form.service.value|stringformat:"s" == svc.pk|stringformat:"s" %}selected{% endif %}>
+                      {{ svc.name }}
+                    </option>
+                  {% endfor %}
+                </select>
+                {% if item_form.service.errors %}
+                  <div class="invalid-feedback">{{ item_form.service.errors }}</div>
+                {% endif %}
+              </div>
+
+              <div class="col-6 col-md-2">
+                <label class="form-label" for="{{ item_form.quantity.id_for_label }}">Qty</label>
+                <input type="number" class="form-control{% if item_form.quantity.errors %} is-invalid{% endif %}"
+                       name="{{ item_form.quantity.html_name }}"
+                       id="{{ item_form.quantity.id_for_label }}"
+                       value="{{ item_form.quantity.value|default:1 }}"
+                       min="1" max="999" required>
+                {% if item_form.quantity.errors %}
+                  <div class="invalid-feedback">{{ item_form.quantity.errors }}</div>
+                {% endif %}
+              </div>
+
+              <div class="col-6 col-md-2">
+                <label class="form-label" for="{{ item_form.description.id_for_label }}">Note</label>
+                <input type="text" class="form-control"
+                       name="{{ item_form.description.html_name }}"
+                       id="{{ item_form.description.id_for_label }}"
+                       value="{{ item_form.description.value|default:"" }}"
+                       placeholder="optional" maxlength="200">
+              </div>
+            </div>
+
+            {% if item_form.non_field_errors %}
+              <div class="alert alert-danger mt-2 mb-0 py-2 small">{{ item_form.non_field_errors }}</div>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+
+      <button type="button" id="add-item-row" class="btn btn-outline-secondary btn-sm">
+        {% icon "plus" %}Add another item
+      </button>
+    </div>
+  </div>
+
+  {# --- Notes --- #}
+  <div class="card mb-3">
+    <div class="card-header fw-semibold">Notes <span class="fw-normal text-muted">(optional)</span></div>
+    <div class="card-body">
+      <textarea class="form-control{% if form.notes.errors %} is-invalid{% endif %}"
+                name="{{ form.notes.html_name }}"
+                id="{{ form.notes.id_for_label }}"
+                rows="2"
+                placeholder="e.g. fabric care instructions, urgent items">{{ form.notes.value|default_if_none:"" }}</textarea>
+      {% if form.notes.errors %}
+        <div class="invalid-feedback">{{ form.notes.errors }}</div>
+      {% endif %}
+    </div>
+  </div>
+
+  {# --- Payment note --- #}
+  <div class="alert alert-info">
+    {% icon "wallet" 16 %} Payment is at the shop after we process your order — by <strong>bank transfer</strong> or <strong>cash</strong>.
+  </div>
+
+  <div class="d-flex gap-2">
+    <button class="btn btn-primary" type="submit">Place order</button>
+    <a class="btn btn-outline-secondary" href="{% url 'portal:orders' %}">Cancel</a>
+  </div>
+</form>
+
+{# Available pairs as JSON for the service filter. #}
+<script>
+(function () {
+  var available = {{ available_map|safe_json }};
+  var services = Array.from(document.querySelectorAll(".service-select option:not([value=''])"))
+                      .map(function (o) { return {pk: o.value, label: o.textContent.trim()}; });
+  // Unique list built once from the first form's dropdown.
+  var allServices = Array.from(
+    new Map(
+      Array.from(document.querySelectorAll(".service-select option:not([value=''])"))
+           .map(function (o) { return [o.value, o.textContent.trim()]; })
+    )
+  );
+
+  function filterServices(row) {
+    var itPk = row.querySelector(".item-type-select").value;
+    var svcSel = row.querySelector(".service-select");
+    var current = svcSel.value;
+    var allowed = itPk ? (available[itPk] || []).map(String) : null;
+    Array.from(svcSel.options).forEach(function (o) {
+      if (!o.value) return;
+      o.hidden = allowed !== null && allowed.indexOf(o.value) === -1;
+    });
+    // Keep selection only if still valid.
+    if (current && allowed !== null && allowed.indexOf(current) === -1) {
+      svcSel.value = "";
+    }
+  }
+
+  function attachRowHandlers(row) {
+    row.querySelector(".item-type-select").addEventListener("change", function () {
+      filterServices(row);
+    });
+    var removeBtn = row.querySelector(".remove-row");
+    if (removeBtn) {
+      removeBtn.addEventListener("click", function () {
+        row.remove();
+        updateRemoveButtons();
+        renumberRows();
+      });
+    }
+    filterServices(row);
+  }
+
+  function updateRemoveButtons() {
+    var rows = document.querySelectorAll(".item-row");
+    rows.forEach(function (r) {
+      var btn = r.querySelector(".remove-row");
+      if (rows.length === 1) {
+        if (btn) btn.style.display = "none";
+      } else {
+        if (!btn) {
+          btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn btn-sm btn-outline-danger remove-row position-absolute top-0 end-0 m-2";
+          btn.textContent = "Remove";
+          btn.addEventListener("click", function () {
+            r.remove();
+            updateRemoveButtons();
+            renumberRows();
+          });
+          r.appendChild(btn);
+        } else {
+          btn.style.display = "";
+        }
+      }
+    });
+  }
+
+  function renumberRows() {
+    document.querySelectorAll(".item-row").forEach(function (row, i) {
+      row.querySelectorAll("[name]").forEach(function (el) {
+        el.name = el.name.replace(/items-\d+-/, "items-" + i + "-");
+        el.id   = el.id.replace(/items-\d+-/, "items-" + i + "-");
+      });
+    });
+    document.getElementById("id_items-TOTAL_FORMS").value =
+      document.querySelectorAll(".item-row").length;
+  }
+
+  // Wire up existing rows.
+  document.querySelectorAll(".item-row").forEach(attachRowHandlers);
+  updateRemoveButtons();
+
+  // "Add another item" clones the first row.
+  document.getElementById("add-item-row").addEventListener("click", function () {
+    var rows = document.querySelectorAll(".item-row");
+    var last = rows[rows.length - 1];
+    var clone = last.cloneNode(true);
+    // Clear values in clone.
+    clone.querySelectorAll("input[type=text], input[type=number], textarea").forEach(function (el) {
+      el.value = el.type === "number" ? "1" : "";
+    });
+    clone.querySelectorAll("select").forEach(function (el) { el.value = ""; });
+    clone.querySelectorAll(".alert").forEach(function (el) { el.remove(); });
+    clone.querySelectorAll(".is-invalid").forEach(function (el) { el.classList.remove("is-invalid"); });
+    document.getElementById("item-rows").appendChild(clone);
+    renumberRows();
+    attachRowHandlers(clone);
+    updateRemoveButtons();
+    clone.querySelector(".item-type-select").focus();
+  });
+
+  // Show / hide address field based on delivery type.
+  function toggleAddress() {
+    var pickup = document.querySelector("input[name='delivery_type'][value='pickup']");
+    var section = document.getElementById("address-section");
+    if (!pickup || !section) return;
+    section.style.display = pickup.checked ? "" : "none";
+  }
+  document.querySelectorAll("input[name='delivery_type']").forEach(function (r) {
+    r.addEventListener("change", toggleAddress);
+  });
+  toggleAddress();
+
+  // If there was a POST error and pickup was selected, keep address visible.
+  {% if form.delivery_type.value == "pickup" %}
+  document.getElementById("address-section").style.display = "";
+  {% endif %}
+})();
+</script>
+{% endblock %}

@@ -466,6 +466,57 @@ def close_order(user, order, note="", request=None):
     return order
 
 
+# ---------- Online orders (placed by customers from the portal) ----------
+
+@transaction.atomic
+def create_online_order(user, *, items, delivery_type, delivery_address="", notes="", request=None):
+    """
+    A logged-in customer places an order from the portal.
+
+    delivery_type: 'walk_in' or 'pickup'.
+    delivery_address: required when delivery_type == 'pickup'. Staff call the customer
+        to agree the pickup fee (₦1,000/km), then enter it via set_fees().
+    items: list of dicts with price_id, quantity, description.
+
+    The order is created with channel=ONLINE and created_by=the customer.
+    Staff receive an in-app notification with a WhatsApp alert link.
+    """
+    if not user.is_authenticated or not user.is_active:
+        raise PermissionDenied("You must be logged in to place an order.")
+    if is_shop_staff(user):
+        raise PermissionDenied("Staff place orders from the dashboard, not the portal.")
+    if delivery_type not in (Order.Channel.WALK_IN, "pickup"):
+        raise ValidationError("Choose walk-in or pickup.")
+    is_pickup = delivery_type == "pickup"
+    if is_pickup and not (delivery_address or "").strip():
+        raise ValidationError("Enter your address so we know where to collect from.")
+    if not items:
+        raise ValidationError("Add at least one item.")
+
+    order = Order.objects.create(
+        order_number=format_order_number(next_number(ORDER)),
+        customer=user,
+        customer_name=user.full_name,
+        customer_phone=user.phone or "",
+        customer_whatsapp=user.phone or "",
+        customer_email=user.email,
+        channel=Order.Channel.ONLINE,
+        created_by=user,
+        notes=(notes or "").strip(),
+        delivery_address=(delivery_address or "").strip() if is_pickup else "",
+    )
+    for item in items:
+        _add_item(order, item["price_id"], item["quantity"], item.get("description", ""))
+    OrderStatusHistory.objects.create(order=order, from_status="", to_status=S.RECEIVED,
+                                      changed_by=user, note="Online order placed by customer")
+    record("order.create_online", actor=user, obj=order,
+           details={"order_number": order.order_number, "delivery_type": delivery_type,
+                    "has_address": bool(order.delivery_address)}, request=request)
+    notify(Notification.Kind.RECEIVED, order)
+    notify(Notification.Kind.ONLINE_ORDER, order)
+    return order
+
+
 # ---------- Importing an old record (owner only, see apps/importer) ----------
 
 @transaction.atomic

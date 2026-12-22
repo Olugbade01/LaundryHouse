@@ -7,9 +7,11 @@ from django.urls import reverse
 
 from apps.accounts.models import GuestLinkRequest
 from apps.audit.models import AuditLog
-from apps.core.testing.factories import make_order, make_staff, make_user
+from apps.core.testing.factories import make_order, make_price, make_staff, make_user
 from apps.finance.services import record_payment
+from apps.notifications.models import Notification
 from apps.orders.models import Order
+from apps.orders.services import create_online_order
 
 
 class IsolationTests(TestCase):
@@ -151,3 +153,222 @@ class AddOrdersTests(TestCase):
         self.ada.refresh_from_db()
         self.assertEqual(self.ada.phone, "+2348031234567")
         self.assertTrue(AuditLog.objects.filter(action="account.details_changed", actor=self.ada).exists())
+
+
+# ---------- Online order placement ----------
+
+class PlaceOrderServiceTests(TestCase):
+    """Unit tests for create_online_order: rules, notifications, audit."""
+
+    def setUp(self):
+        self.staff = make_staff()
+        self.price = make_price()
+        self.customer = make_user("cust@example.com", name="Ada Obi")
+        self.customer.phone = "+2348031234567"
+        self.customer.save(update_fields=["phone"])
+        self.items = [{"price_id": self.price.pk, "quantity": 2}]
+
+    def _place(self, **kwargs):
+        kwargs.setdefault("delivery_type", "walk_in")
+        kwargs.setdefault("items", self.items)
+        return create_online_order(self.customer, **kwargs)
+
+    def test_walk_in_order_is_created_with_online_channel(self):
+        order = self._place()
+        self.assertEqual(order.channel, Order.Channel.ONLINE)
+        self.assertEqual(order.customer, self.customer)
+        self.assertEqual(order.created_by, self.customer)
+        self.assertEqual(order.delivery_address, "")
+
+    def test_pickup_order_stores_address(self):
+        order = self._place(delivery_type="pickup", delivery_address="12 Lagos Road, Abuja")
+        self.assertEqual(order.delivery_address, "12 Lagos Road, Abuja")
+        self.assertEqual(order.pickup_fee, Decimal("0.00"))  # not set yet — staff call
+
+    def test_pickup_order_requires_address(self):
+        from django.core.exceptions import ValidationError
+        with self.assertRaisesMessage(ValidationError, "Enter your address"):
+            self._place(delivery_type="pickup", delivery_address="")
+
+    def test_staff_cannot_place_online_orders(self):
+        from django.core.exceptions import PermissionDenied
+        with self.assertRaises(PermissionDenied):
+            create_online_order(self.staff, delivery_type="walk_in", items=self.items)
+
+    def test_customer_notification_is_sent(self):
+        order = self._place()
+        self.assertTrue(
+            Notification.objects.filter(order=order, kind=Notification.Kind.RECEIVED).exists()
+        )
+
+    def test_staff_alert_notification_is_created_per_staff_user(self):
+        make_staff("staff2@example.com")
+        order = self._place()
+        alerts = Notification.objects.filter(order=order, kind=Notification.Kind.ONLINE_ORDER)
+        # One alert per staff user (2 staff: the setUp one + staff2).
+        self.assertEqual(alerts.count(), 2)
+
+    def test_staff_alert_message_mentions_walk_in(self):
+        order = self._place(delivery_type="walk_in")
+        alert = Notification.objects.filter(order=order, kind=Notification.Kind.ONLINE_ORDER).first()
+        self.assertIn("Walk-in", alert.message)
+
+    def test_staff_alert_message_mentions_pickup_and_address(self):
+        order = self._place(delivery_type="pickup", delivery_address="5 Test Street")
+        alert = Notification.objects.filter(order=order, kind=Notification.Kind.ONLINE_ORDER).first()
+        self.assertIn("Pickup", alert.message)
+        self.assertIn("5 Test Street", alert.message)
+
+    def test_audit_log_is_written(self):
+        order = self._place()
+        self.assertTrue(AuditLog.objects.filter(action="order.create_online", object_id=str(order.pk)).exists())
+
+    def test_order_number_is_assigned(self):
+        order = self._place()
+        self.assertTrue(order.order_number.startswith("ALH-"))
+
+    def test_order_in_customer_queryset(self):
+        order = self._place()
+        self.assertIn(order, Order.objects.for_customer(self.customer))
+
+    def test_order_not_visible_to_another_customer(self):
+        order = self._place()
+        other = make_user("other@example.com")
+        self.assertNotIn(order, Order.objects.for_customer(other))
+
+
+class PlaceOrderViewTests(TestCase):
+    """HTTP-level tests for the portal place_order view."""
+
+    def setUp(self):
+        self.price = make_price()
+        self.customer = make_user("cust@example.com", name="Ada Obi")
+        self.customer.phone = "+2348031234567"
+        self.customer.save(update_fields=["phone"])
+        self.client.force_login(self.customer)
+        self.url = reverse("portal:place_order")
+
+    def _post(self, delivery_type="walk_in", address="", extra_items=None):
+        data = {
+            "delivery_type": delivery_type,
+            "delivery_address": address,
+            "notes": "",
+            "items-TOTAL_FORMS": "1",
+            "items-INITIAL_FORMS": "0",
+            "items-MIN_NUM_FORMS": "1",
+            "items-MAX_NUM_FORMS": "1000",
+            "items-0-item_type": str(self.price.item_type_id),
+            "items-0-service": str(self.price.service_id),
+            "items-0-quantity": "2",
+            "items-0-description": "",
+        }
+        if extra_items:
+            data.update(extra_items)
+        return self.client.post(self.url, data, follow=True)
+
+    def test_get_shows_form(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Place an order")
+
+    def test_walk_in_order_redirects_to_detail(self):
+        response = self._post()
+        order = Order.objects.filter(channel=Order.Channel.ONLINE).first()
+        self.assertIsNotNone(order)
+        self.assertRedirects(response, reverse("portal:order_detail", args=[order.order_number]))
+
+    def test_success_message_shown(self):
+        response = self._post()
+        self.assertContains(response, "Order")
+        self.assertContains(response, "placed")
+
+    def test_pickup_requires_address(self):
+        response = self.client.post(self.url, {
+            "delivery_type": "pickup",
+            "delivery_address": "",
+            "items-TOTAL_FORMS": "1",
+            "items-INITIAL_FORMS": "0",
+            "items-MIN_NUM_FORMS": "1",
+            "items-MAX_NUM_FORMS": "1000",
+            "items-0-item_type": str(self.price.item_type_id),
+            "items-0-service": str(self.price.service_id),
+            "items-0-quantity": "2",
+            "items-0-description": "",
+        })
+        self.assertContains(response, "Enter your address")
+        self.assertFalse(Order.objects.filter(channel=Order.Channel.ONLINE).exists())
+
+    def test_staff_redirected_to_dashboard_new_order(self):
+        self.client.force_login(make_staff())
+        self.assertRedirects(self.client.get(self.url), reverse("dashboard:order_new"))
+
+    def test_customer_without_phone_redirected_to_details(self):
+        no_phone = make_user("nophone@example.com")
+        self.client.force_login(no_phone)
+        response = self.client.get(self.url)
+        self.assertRedirects(response, reverse("portal:my_details"))
+
+    def test_unauthenticated_redirects_to_login(self):
+        self.client.logout()
+        response = self.client.get(self.url)
+        self.assertRedirects(response, f"{reverse('login')}?next={self.url}")
+
+    def test_unavailable_pair_gives_error(self):
+        """Submitting an item type + service combination that has no price gives a form error."""
+        from apps.catalog.models import Service
+        # Create a service that exists but has no price paired with the Shirt item type.
+        no_price_service, _ = Service.objects.get_or_create(name="Hand Wash Only")
+        response = self.client.post(self.url, {
+            "delivery_type": "walk_in",
+            "delivery_address": "",
+            "notes": "",
+            "items-TOTAL_FORMS": "1",
+            "items-INITIAL_FORMS": "0",
+            "items-MIN_NUM_FORMS": "1",
+            "items-MAX_NUM_FORMS": "1000",
+            "items-0-item_type": str(self.price.item_type_id),
+            "items-0-service": str(no_price_service.pk),
+            "items-0-quantity": "1",
+            "items-0-description": "",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Order.objects.filter(channel=Order.Channel.ONLINE).exists())
+
+
+class OnlineOrderDashboardTests(TestCase):
+    """Staff see the delivery address and pending-fee alert on the order detail."""
+
+    def setUp(self):
+        self.staff = make_staff()
+        self.price = make_price()
+        self.customer = make_user("cust@example.com", name="Ada Obi")
+        self.customer.phone = "+2348031234567"
+        self.customer.save(update_fields=["phone"])
+        self.order = create_online_order(
+            self.customer,
+            delivery_type="pickup",
+            delivery_address="12 Test Street, Lagos",
+            items=[{"price_id": self.price.pk, "quantity": 1}],
+        )
+        self.client.force_login(self.staff)
+
+    def test_order_detail_shows_pickup_address(self):
+        response = self.client.get(reverse("dashboard:order_detail", args=[self.order.order_number]))
+        self.assertContains(response, "12 Test Street, Lagos")
+
+    def test_order_detail_prompts_staff_to_set_fee(self):
+        response = self.client.get(reverse("dashboard:order_detail", args=[self.order.order_number]))
+        self.assertContains(response, "pickup fee")
+
+    def test_dashboard_home_shows_pending_fee_section(self):
+        response = self.client.get(reverse("dashboard:home"))
+        self.assertContains(response, "fee not set")
+        self.assertContains(response, self.order.order_number)
+
+    def test_pending_fee_disappears_after_fee_is_set(self):
+        from apps.orders.services import set_fees
+        set_fees(self.staff, self.order, pickup_fee="2000", delivery_fee="0")
+        response = self.client.get(reverse("dashboard:home"))
+        # The order may still appear in other sections (e.g. "Received"), but
+        # the pending-fee section should be gone.
+        self.assertNotContains(response, "fee not set")

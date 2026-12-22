@@ -104,3 +104,13 @@ def dict_get(d, key):
     if isinstance(d, dict):
         return d.get(key)
     return None
+
+
+@register.filter(is_safe=True)
+def safe_json(value):
+    """{{ value|safe_json }} — serialize a Python value to JSON safe for inline <script> use."""
+    import json
+    from django.utils.html import mark_safe
+
+    # Escape </script> so the JSON can't break out of a <script> block.
+    return mark_safe(json.dumps(value).replace("</", "<\\/"))

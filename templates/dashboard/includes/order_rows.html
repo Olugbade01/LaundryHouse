@@ -7,7 +7,9 @@
         <span class="small text-muted">{{ order.created_at|timesince }} ago</span>
       </div>
       <div class="d-flex justify-content-between small text-muted">
-        <span>{{ order.customer_name }} · {{ order.customer_phone|phone_display }}</span>
+        <span>{{ order.customer_name }} · {{ order.customer_phone|phone_display }}
+          {% if order.channel == "online" %}<span class="badge text-bg-info ms-1">Online{% if order.delivery_address %} · Pickup{% endif %}</span>{% endif %}
+        </span>
         {% if order.balance > 0 %}<span class="owes">owes {{ order.balance|naira }}</span>{% endif %}
       </div>
     </a>

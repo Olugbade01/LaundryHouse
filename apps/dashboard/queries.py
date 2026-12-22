@@ -67,6 +67,7 @@ def overview():
         "ready": by_status.get(S.READY, 0),
         "links_waiting": GuestLinkRequest.objects.filter(status=GuestLinkRequest.Status.AWAITING_STAFF).count(),
         "new_customers": recent_registrations(limit=1000).count(),
+        "pickup_pending_fee": online_pickup_pending_fee().count(),
     }
 
 
@@ -104,6 +105,20 @@ def whatsapp_to_send():
     """Guest messages not yet sent on WhatsApp (guests get no email or in-app message)."""
     return (Notification.objects.filter(user__isnull=True, whatsapp_sent_at__isnull=True)
             .exclude(order__customer_whatsapp="").select_related("order").order_by("created_at", "id"))
+
+
+def online_pickup_pending_fee():
+    """
+    Online pickup orders with no pickup fee set yet — staff need to call the customer
+    to agree the fee (₦1,000/km) and then enter it via set_fees().
+    """
+    return (live_orders()
+            .filter(channel=Order.Channel.ONLINE)
+            .exclude(delivery_address="")
+            .filter(pickup_fee=0)
+            .with_balance()
+            .select_related("customer")
+            .order_by("created_at", "id"))
 
 
 def _waiting_in_shop():

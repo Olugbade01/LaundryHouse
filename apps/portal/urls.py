@@ -8,6 +8,7 @@ urlpatterns = [
     path("track/", views.track, name="track"),
     path("my/", views.start, name="start"),
     path("my/orders/", views.orders, name="orders"),
+    path("my/orders/place/", views.place_order, name="place_order"),
     path("my/orders/<str:number>/", views.order_detail, name="order_detail"),
     path("my/receipts/<str:receipt_number>/", views.receipt, name="receipt"),
     path("my/add-orders/", views.link_orders, name="link_orders"),

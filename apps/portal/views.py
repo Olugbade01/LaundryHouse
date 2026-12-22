@@ -16,10 +16,12 @@ from apps.accounts import linking
 from apps.accounts import services as accounts
 from apps.accounts.models import GuestLinkRequest
 from apps.accounts.roles import is_shop_staff
+from apps.catalog.models import ItemType, Price, Service
 from apps.core.ratelimit import client_ip, is_rate_limited
 from apps.finance.models import Receipt
 from apps.finance.services import receipt_amount
 from apps.notifications import services as notifications
+from apps.orders import services as order_services
 from apps.orders.models import Order
 
 from . import forms
@@ -163,6 +165,91 @@ def notification_list(request):
     if request.method == "POST":
         notifications.mark_all_read(request.user)
         return redirect("portal:notifications")
+    from apps.notifications.models import Notification
     return render(request, "portal/notifications.html", {
-        "notes": request.user.notifications.select_related("order")[:100],
+        "notes": request.user.notifications.exclude(
+            kind=Notification.Kind.ONLINE_ORDER
+        ).select_related("order")[:100],
+    })
+
+
+# ---------- Online order placement ----------
+
+PLACE_ORDER_LIMIT_PER_USER = 20  # per hour
+
+
+@login_required
+def place_order(request):
+    """A logged-in customer places an order. Staff are redirected to the dashboard."""
+    if is_shop_staff(request.user):
+        return redirect("dashboard:order_new")
+
+    user = request.user
+    if not user.phone:
+        messages.warning(
+            request,
+            "Please add your phone number before placing an order. "
+            "Staff need it to contact you about pickup."
+        )
+        return redirect("portal:my_details")
+
+    form = forms.PlaceOrderForm(request.POST or None)
+    item_formset = forms.OrderItemFormSet(request.POST or None, prefix="items")
+
+    if request.method == "POST":
+        if is_rate_limited(f"place-order-user:{user.pk}", PLACE_ORDER_LIMIT_PER_USER, HOUR):
+            return _too_many(request)
+
+        if form.is_valid() and item_formset.is_valid():
+            data = form.cleaned_data
+            # Collect valid, non-empty item rows.
+            items = []
+            for item_form in item_formset:
+                if not item_form.cleaned_data:
+                    continue
+                price = item_form.cleaned_data.get("price")
+                if price is None:
+                    continue
+                items.append({
+                    "price_id": price.pk,
+                    "quantity": item_form.cleaned_data["quantity"],
+                    "description": item_form.cleaned_data.get("description", ""),
+                })
+            if not items:
+                form.add_error(None, "Add at least one item.")
+            else:
+                try:
+                    order = order_services.create_online_order(
+                        user,
+                        items=items,
+                        delivery_type=data["delivery_type"],
+                        delivery_address=data.get("delivery_address", ""),
+                        notes=data.get("notes", ""),
+                        request=request,
+                    )
+                except ValidationError as exc:
+                    form.add_error(None, " ".join(exc.messages))
+                else:
+                    messages.success(
+                        request,
+                        f"Order {order.order_number} placed. "
+                        "We'll be in touch to confirm the details."
+                    )
+                    return redirect("portal:order_detail", number=order.order_number)
+
+    # Build price lookup for the JS: {item_type_id: [service_id, ...]} of available pairs.
+    available_prices = (
+        Price.objects.available()
+        .values_list("item_type_id", "service_id")
+    )
+    available_map = {}
+    for it_id, svc_id in available_prices:
+        available_map.setdefault(it_id, []).append(svc_id)
+
+    return render(request, "portal/place_order.html", {
+        "form": form,
+        "item_formset": item_formset,
+        "item_types": ItemType.objects.filter(is_active=True).order_by("name"),
+        "services": Service.objects.filter(is_active=True).order_by("display_order", "name"),
+        "available_map": available_map,
     })

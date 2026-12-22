@@ -15,6 +15,12 @@
       {% if order.customer_whatsapp and order.customer_whatsapp != order.customer_phone %}<p class="mb-1">WhatsApp: {{ order.customer_whatsapp|phone_display }}</p>{% endif %}
       {% if order.customer_email %}<p class="mb-1">{{ order.customer_email }}</p>{% endif %}
       <p class="mb-0 small text-muted">{% if order.is_guest %}Guest order{% else %}Linked to account {{ order.customer.email }}{% endif %}</p>
+      {% if order.delivery_address %}
+        <p class="mt-2 mb-0 small"><strong>Pickup address:</strong> {{ order.delivery_address }}</p>
+        {% if not order.pickup_fee %}
+          <p class="mb-0 small text-warning-emphasis">{% icon "phone" 14 %} Call to agree the pickup fee (₦1,000/km), then save it under Pickup &amp; delivery below.</p>
+        {% endif %}
+      {% endif %}
       {% if order.import_record %}<p class="mb-0 small text-warning-emphasis">Imported from old record {{ order.import_record.old_reference }}
         ({{ order.import_record.get_source_display|lower }}){% if order.import_record.document and is_owner %} · <a href="{% url 'importer:document_file' order.import_record.document_id %}" target="_blank">open PDF</a>{% endif %}</p>{% endif %}
       {% if order.notes %}<p class="mt-2 mb-0 small">{{ order.notes|linebreaksbr }}</p>{% endif %}

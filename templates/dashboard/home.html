@@ -72,6 +72,18 @@
     </div></a>
   </div>
   {% endif %}
+  {% if stats.pickup_pending_fee %}
+  <div class="col-12 col-sm-6 col-xl-3">
+    <a class="card h-100 text-decoration-none" href="#pickup-pending"><div class="card-body stat">
+      <span class="stat-icon sun">{% icon "truck" 22 %}</span>
+      <div>
+        <div class="stat-label">Pickup — fee not set</div>
+        <div class="stat-value">{{ stats.pickup_pending_fee }}</div>
+        <div class="small text-muted">call customer to agree fee</div>
+      </div>
+    </div></a>
+  </div>
+  {% endif %}
 </div>
 
 {% if recent_registrations %}
@@ -100,6 +112,23 @@
   {% endfor %}
 </div>
 <div class="mb-4"><a class="btn btn-outline-secondary btn-sm" href="{% url 'dashboard:registrations' %}">View all registrations</a></div>
+{% endif %}
+
+{% if pickup_pending_fee %}
+<h2 class="section-title d-flex align-items-center gap-2" id="pickup-pending">{% icon "truck" %}Online pickup orders — fee not set yet</h2>
+<p class="small text-muted">Call the customer to agree the pickup fee (₦1,000/km), then open the order and enter it under Pickup &amp; delivery.</p>
+<div class="list-group mb-4">
+  {% for order in pickup_pending_fee %}
+    <a class="list-group-item list-group-item-action" href="{% url 'dashboard:order_detail' order.order_number %}">
+      <div class="d-flex justify-content-between">
+        <strong>{{ order.order_number }}</strong>
+        <span class="{{ order.status|status_class }}">{{ order.get_status_display }}</span>
+      </div>
+      <div class="small text-muted">{{ order.customer_name }} · {{ order.customer_phone|phone_display }}</div>
+      <div class="small text-muted mt-1">{{ order.delivery_address }}</div>
+    </a>
+  {% endfor %}
+</div>
 {% endif %}
 
 {% if whatsapp_to_send %}

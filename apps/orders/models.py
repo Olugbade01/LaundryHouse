@@ -100,6 +100,10 @@ class Order(models.Model):
                                    on_delete=models.PROTECT, related_name="+")
     created_at = models.DateTimeField(default=timezone.now)
     notes = models.TextField(blank=True)
+    # Set for pickup orders placed online. Empty for walk-in. Staff call the customer to agree
+    # the pickup fee (₦1,000/km) and then enter it via set_fees().
+    delivery_address = models.TextField(blank=True,
+                                        help_text="Customer's address for pickup orders. Empty for walk-in.")
 
     # Charges and discount. Each is changed only through orders.services (audit-logged).
     # Pickup and delivery are optional, charged separately, amounts typed by staff.

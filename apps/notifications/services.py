@@ -51,6 +51,11 @@ def _message(kind, order, receipt=None):
     if kind == K.REFUND:
         amount = -receipt.transaction.amount
         return f"We have refunded {format_naira(amount)} for order {number}. Refund slip {receipt.receipt_number}."
+    if kind == K.ONLINE_ORDER:
+        channel = "Pickup" if order.delivery_address else "Walk-in"
+        return (f"New online order {number} from {order.customer_name} ({order.customer_phone}). "
+                f"Channel: {channel}."
+                + (f" Address: {order.delivery_address}. Call to agree the pickup fee." if order.delivery_address else ""))
     raise ValueError(f"Unknown notification kind: {kind}")
 
 
@@ -66,12 +71,39 @@ def _email_address(order):
 
 def notify(kind, order, receipt=None):
     """Record a notification for the order's customer and email it once the change is saved."""
+    if kind == K.ONLINE_ORDER:
+        return _notify_staff_online_order(order)
     note = Notification.objects.create(
         user=order.customer, order=order, kind=kind,
         message=_message(kind, order, receipt), email_to=_email_address(order))
     if note.email_to:
         transaction.on_commit(lambda: send_email(note.pk))
     return note
+
+
+def _notify_staff_online_order(order):
+    """
+    Create one Notification row per active staff/owner user for a new online order.
+    These are staff alerts — no email to the customer. The WhatsApp link on each
+    notification row points to the customer's number so staff can call or message them.
+    Returns the list of created notifications.
+    """
+    from apps.accounts.models import User
+    from apps.accounts.roles import OWNER, STAFF
+
+    staff_users = User.objects.filter(
+        groups__name__in=[OWNER, STAFF], is_active=True
+    ).distinct()
+
+    message = _message(K.ONLINE_ORDER, order)
+    notes = []
+    for staff in staff_users:
+        note = Notification.objects.create(
+            user=staff, order=order, kind=K.ONLINE_ORDER, message=message,
+            email_to="",  # staff alert — no email blast
+        )
+        notes.append(note)
+    return notes
 
 
 def send_email(notification_id):
@@ -104,7 +136,10 @@ def send_email(notification_id):
 def unread_count(user):
     if not user.is_authenticated:
         return 0
-    return Notification.objects.filter(user=user, read_at__isnull=True).count()
+    # Exclude staff-only alerts from the customer unread count.
+    return Notification.objects.filter(
+        user=user, read_at__isnull=True
+    ).exclude(kind=K.ONLINE_ORDER).count()
 
 
 def mark_all_read(user):

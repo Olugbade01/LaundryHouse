@@ -3,6 +3,19 @@
 {% block content %}
 <p><a href="{% url 'portal:orders' %}">&larr; My orders</a></p>
 {% include "portal/includes/order_summary.html" %}
+{% if order.delivery_address %}
+<div class="card mb-3">
+  <div class="card-header">Pickup address</div>
+  <div class="card-body">
+    <p class="mb-1">{{ order.delivery_address }}</p>
+    {% if not order.pickup_fee %}
+      <p class="small text-muted mb-0">{% icon "phone" 14 %} A staff member will call you to confirm the pickup fee (₦1,000/km) before collecting.</p>
+    {% else %}
+      <p class="small text-muted mb-0">Pickup fee: {{ order.pickup_fee|naira }}</p>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
 <div class="card mb-3">
   <div class="card-header">Payments</div>
   <ul class="list-group list-group-flush">

@@ -49,6 +49,7 @@ def home(request):
         "ready_to_close": queries.ready_to_close()[:20],
         "whatsapp_to_send": queries.whatsapp_to_send()[:20],
         "storage_due": queries.storage_due(),
+        "pickup_pending_fee": queries.online_pickup_pending_fee()[:20],
         "recent_registrations": queries.recent_registrations(limit=5) if request.user.has_perm("accounts.manage_staff") else [],
     })
 
