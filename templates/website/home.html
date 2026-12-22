@@ -1,10 +1,11 @@
 {% extends "base.html" %}{% load static core_tags %}
-{% block meta_description %}{% if site.tagline %}{{ site.tagline }}{% else %}{{ BUSINESS_NAME }} — …so clean. …so crisp.{% endif %}{% endblock %}
+{% block title %}Laundry and dry cleaning in GRA, Ilorin | {{ BUSINESS_NAME }}{% endblock %}
+{% block meta_description %}{% if site.tagline %}{{ site.tagline }} — {% endif %}Professional laundry and dry cleaning in GRA, Ilorin. Walk in or request pickup. Receipted every time. Track your order online.{% endblock %}
 {% block content %}
 
 {# ------------------------------------------------------------------ HERO #}
 <section class="hero mb-0">
-  <video class="hero-video" data-bg autoplay muted loop playsinline
+  <video class="hero-video" data-bg muted loop playsinline autoplay
          poster="{% static 'img/photos/washing_machines.jpg' %}" aria-hidden="true">
     <source src="{% static 'video/front_page_washing_machine.mp4' %}" type="video/mp4">
   </video>
@@ -12,20 +13,22 @@
   <div class="hero-content w-100">
     <div class="row g-4 align-items-center">
       <div class="col-12 col-lg-7">
-        <img src="{% static 'img/photos/logo-photo.jpg' %}" alt="{{ BUSINESS_NAME }}" class="hero-logo">
-        <span class="eyebrow">{% icon "sparkle" 16 %}Professional laundry service</span>
+        <span class="eyebrow">{% icon "sparkle" 16 %}Laundry &amp; dry cleaning · GRA, Ilorin</span>
         <h1 class="mt-2 mb-3">
           {% if site.tagline %}{{ site.tagline }}{% else %}…so clean.<br>…so crisp.{% endif %}
         </h1>
-        <p class="lead mb-4">Drop off your laundry, track it online, and collect when it's ready. Fast, transparent, receipted every time.</p>
+        <p class="lead mb-3">Walk in or request a pickup. We clean, press and return every item — receipted, tracked, and ready when promised.</p>
         <div class="d-flex flex-wrap gap-3">
-          {% if site.show_prices %}
+          {% if site.whatsapp %}
+            <a class="btn btn-light-on-dark btn-lg" href="{{ site.whatsapp_link }}" target="_blank" rel="noopener">{% icon "chat" %}Request pickup</a>
+          {% elif site.show_prices %}
             <a class="btn btn-light-on-dark btn-lg" href="{% url 'prices' %}">{% icon "tag" %}See our prices</a>
           {% endif %}
-          {% if not user.is_authenticated %}
-            <a class="btn btn-outline-light btn-lg" href="{% url 'register' %}">Create a free account</a>
+          {% if site.show_prices and site.whatsapp %}
+            <a class="btn btn-outline-light btn-sm align-self-center" href="{% url 'prices' %}">{% icon "tag" 16 %}Prices</a>
           {% endif %}
         </div>
+        <p class="mt-3 mb-0" style="font-size:.82rem;color:#ffd9bd;">Serving Ilorin since 2018.</p>
       </div>
       <div class="col-12 col-lg-5">
         <div class="track-box">
@@ -71,14 +74,73 @@
 </section>
 {% endif %}
 
+{# ------------------------------------------------------------------ SERVICE CARDS #}
+{% if services %}
+<section class="section-band band-soft">
+  <div class="container">
+    <div class="text-center mb-4">
+      <p class="section-eyebrow">What we do</p>
+      <h2 class="mb-1">Our services</h2>
+      <p class="text-muted">From everyday shirts to heavy duvets, special care items and express same-day service. <strong>Serving Ilorin since 2018.</strong></p>
+    </div>
+    <div class="row g-3">
+      {% for s in services %}
+      <div class="col-6 col-md-4 col-lg-3">
+        {% if site.show_prices %}
+        <a class="card h-100 service-chip" href="{% url 'service_detail' s.slug %}">
+          <div class="card-body d-flex align-items-center gap-2 py-3">
+            <span class="stat-icon orange icon-chip icon-chip-sm flex-shrink-0">{% icon s.tab_icon 14 %}</span>
+            <span class="fw-semibold small service-chip-label">{{ s.name }}</span>
+          </div>
+        </a>
+        {% else %}
+        <div class="card h-100">
+          <div class="card-body d-flex align-items-center gap-2 py-3">
+            <span class="stat-icon orange icon-chip icon-chip-sm flex-shrink-0">{% icon s.tab_icon 14 %}</span>
+            <span class="fw-semibold small">{{ s.name }}</span>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    <div class="row g-3 mt-1">
+      <div class="col-12 col-md-6">
+        <div class="card card-accent-sun h-100"><div class="card-body d-flex gap-3 align-items-start">
+          <span class="trust-icon sun flex-shrink-0">{% icon "zap" 22 %}</span>
+          <div>
+            <h3 class="h6 mb-1">Express service</h3>
+            <p class="small text-muted mb-0">Need it sooner? Depending on volume, your laundry can be ready in as little as 30 minutes. Tell us when you need it, and we'll be honest about what's possible.</p>
+          </div>
+        </div></div>
+      </div>
+      <div class="col-12 col-md-6">
+        <div class="card card-accent-orange h-100"><div class="card-body d-flex gap-3 align-items-start">
+          <span class="trust-icon orange flex-shrink-0">{% icon "star" 22 %}</span>
+          <div>
+            <h3 class="h6 mb-1">Special care items</h3>
+            <p class="small text-muted mb-0">Suits, wedding dresses, adire and delicate fabrics handled with extra care. Every piece confirmed with you at drop-off and collection — no item leaves without your sign-off.</p>
+          </div>
+        </div></div>
+      </div>
+    </div>
+    {% if site.show_prices %}
+    <div class="text-center mt-4">
+      <a class="btn btn-primary" href="{% url 'prices' %}">{% icon "tag" 18 %}See all prices</a>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+
 {# ------------------------------------------------------------------ FEATURE: MACHINES #}
 <section class="section-band band-dark">
   <div class="container">
     <div class="row g-4 align-items-center">
       <div class="col-12 col-md-6">
         <div class="video-frame">
-          <video autoplay muted loop playsinline preload="metadata"
-                 poster="{% static 'img/photos/washing_machines.jpg' %}" data-bg
+          <video muted loop playsinline preload="none"
+                 poster="{% static 'img/photos/washing_machines.jpg' %}"
                  aria-label="Our industrial washing machines at work">
             <source src="{% static 'video/washing_machine.mp4' %}" type="video/mp4">
           </video>
@@ -142,21 +204,6 @@
   </div>
 </section>
 
-{# ------------------------------------------------------------------ REVIEWS #}
-<section class="section-band band-white">
-  <div class="container">
-    <div class="text-center mb-4">
-      <p class="section-eyebrow">What our customers say</p>
-      <h2 class="mb-1">Customer reviews are coming soon</h2>
-      <p class="text-muted">We are collecting feedback from the people who trust us with their clothes.</p>
-    </div>
-    <div class="card mx-auto" style="max-width:40rem"><div class="card-body text-center py-4">
-      <span class="stat-icon orange icon-chip icon-chip-lg mx-auto mb-3 d-block">{% icon "bell" 22 %}</span>
-      <p class="mb-0 text-muted">Watch this space — real customer reviews will appear here.</p>
-    </div></div>
-  </div>
-</section>
-
 {# ------------------------------------------------------------------ VISIT #}
 {% if site.address or site.hours_lines or site.phone or site.whatsapp or site.email or site.instagram %}
 <section class="section-band band-soft">
@@ -164,7 +211,11 @@
     <div class="text-center mb-4">
       <p class="section-eyebrow">Come and see us</p>
       <h2 class="mb-1">Visit us</h2>
-      <p class="text-muted">Find us in the shop, or get in touch online.</p>
+      {% if site.address %}
+        <p class="text-muted">{{ site.address|linebreaksbr }}</p>
+      {% else %}
+        <p class="text-muted">Find us in the shop, or get in touch online.</p>
+      {% endif %}
     </div>
     {% include "website/includes/visit.html" %}
   </div>
@@ -175,10 +226,13 @@
 <section class="cta-band">
   <div style="position:relative;z-index:1">
     <h2 class="mb-0">Ready to drop off your laundry?</h2>
-    <p>Create a free account to track all your orders, receive notifications, and keep your receipts in one place.</p>
+    <p>Create a free account to track your orders, receive notifications, and keep your receipts in one place.</p>
     <div class="d-flex flex-wrap gap-3 justify-content-center">
       {% if not user.is_authenticated %}
         <a class="btn btn-light-on-dark btn-lg" href="{% url 'register' %}">{% icon "user" %}Create a free account</a>
+      {% endif %}
+      {% if site.whatsapp %}
+        <a class="btn btn-outline-light btn-lg" href="{{ site.whatsapp_link }}" target="_blank" rel="noopener">{% icon "chat" %}Request pickup</a>
       {% endif %}
       <a class="btn btn-outline-light btn-lg" href="{% url 'portal:track' %}">{% icon "search" %}Track an order</a>
     </div>

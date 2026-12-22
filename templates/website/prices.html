@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% load static core_tags %}
-{% block title %}{% if selected %}{{ selected.name }} | {% endif %}Services &amp; Pricing | {{ block.super }}{% endblock %}
-{% block meta_description %}{% if content.intro %}{{ content.intro }}{% else %}Services and pricing at {{ BUSINESS_NAME }}. Per-item pricing, receipted every time.{% endif %}{% endblock %}
+{% block title %}{% if selected %}{{ selected.name }} — {% endif %}Services &amp; Pricing | Laundry in GRA, Ilorin | {{ block.super }}{% endblock %}
+{% block meta_description %}{% if content.intro %}{{ content.intro }}{% else %}Services and pricing at {{ BUSINESS_NAME }} — laundry and dry cleaning in GRA, Ilorin. Per-item pricing, receipted every time.{% endif %}{% endblock %}
 {% block content %}
 
 {# ------------------------------------------------------------------ TAB BAR #}
@@ -72,8 +72,8 @@
   <div class="sv-steps">
     <div class="sv-step">
       <span class="sv-step-num">1</span>
-      <h3 class="sv-step-title">Drop off</h3>
-      <p class="sv-step-desc">Bring your items to us in GRA, Ilorin. Every piece is counted and confirmed with you before we start.</p>
+      <h3 class="sv-step-title">Drop off or request pickup</h3>
+      <p class="sv-step-desc">Walk in to us in GRA, Ilorin, or tap <strong>Request pickup</strong> and we'll come to you. Every piece is counted and confirmed before we start.</p>
     </div>
     <div class="sv-step">
       <span class="sv-step-num">2</span>
@@ -91,6 +91,13 @@
       <p class="sv-step-desc">We notify you when your order is ready. Every item is checked with you again when you collect.</p>
     </div>
   </div>
+  {% if site.whatsapp %}
+  <div class="mt-4">
+    <a class="btn btn-primary" href="{{ site.whatsapp_link }}" target="_blank" rel="noopener">
+      {% icon "chat" 18 %}Request pickup on WhatsApp
+    </a>
+  </div>
+  {% endif %}
 </section>
 
 {# ------------------------------------------------------------------ PAYMENT #}
@@ -136,7 +143,7 @@
 <div class="sv-contact-strip">
   <span class="sv-contact-label">Questions about pricing?</span>
   <div class="sv-contact-links">
-    {% if site.whatsapp %}<a class="sv-contact-btn" href="{{ site.whatsapp_link }}" target="_blank" rel="noopener">{% icon "chat" 15 %}WhatsApp</a>{% endif %}
+    {% if site.whatsapp %}<a class="sv-contact-btn sv-contact-btn-primary" href="{{ site.whatsapp_link }}" target="_blank" rel="noopener">{% icon "chat" 15 %}Request pickup</a>{% endif %}
     {% if site.phone %}<a class="sv-contact-btn" href="tel:{{ site.phone }}">{% icon "phone" 15 %}{{ site.phone|phone_display }}</a>{% endif %}
     {% if site.email %}<a class="sv-contact-btn" href="mailto:{{ site.email }}">{% icon "mail" 15 %}Email</a>{% endif %}
     <a class="sv-contact-btn" href="{% url 'contact' %}">{% icon "pin" 15 %}Find us</a>

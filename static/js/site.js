@@ -28,6 +28,54 @@ document.querySelectorAll("video[data-bg]").forEach(function (video) {
 });
 
 // ---------------------------------------------------------------------------
+// Stop non-hero videos from autoplaying on small phone screens.
+// The hero video is hidden by CSS on <576px; feature-section videos are set to
+// preload="none" with no autoplay attribute, so they're poster-only by default.
+// This block handles any that do have autoplay and shouldn't on mobile.
+// ---------------------------------------------------------------------------
+(function () {
+  var isMobile = window.matchMedia("(max-width: 575.98px)").matches;
+  if (!isMobile) return;
+  document.querySelectorAll("video:not([data-bg])").forEach(function (video) {
+    video.removeAttribute("autoplay");
+    video.pause();
+  });
+}());
+
+// ---------------------------------------------------------------------------
+// Lazy-load the Google Maps embed only when it scrolls into view.
+// The <iframe> in visit.html uses data-lazy-src instead of src so the browser
+// never touches Google until the user scrolls down to it.
+// ---------------------------------------------------------------------------
+(function () {
+  var iframes = document.querySelectorAll("iframe[data-lazy-src]");
+  if (!iframes.length) return;
+
+  if (!("IntersectionObserver" in window)) {
+    // Fallback for very old browsers: load immediately.
+    iframes.forEach(function (el) {
+      el.src = el.dataset.lazySrc;
+    });
+    return;
+  }
+
+  var observer = new IntersectionObserver(
+    function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        var el = entry.target;
+        el.src = el.dataset.lazySrc;
+        el.removeAttribute("data-lazy-src");
+        observer.unobserve(el);
+      });
+    },
+    { rootMargin: "200px" }   // start loading 200px before it enters the viewport
+  );
+
+  iframes.forEach(function (el) { observer.observe(el); });
+}());
+
+// ---------------------------------------------------------------------------
 // Services & Pricing tab switcher
 // Progressive enhancement: tabs are real <a href> links that work without JS.
 // When JS is available, clicking a tab fetches only the content panel (XHR),

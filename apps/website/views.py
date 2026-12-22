@@ -270,7 +270,7 @@ def _full_price_list():
 
 
 def home(request):
-    return render(request, "website/home.html")
+    return render(request, "website/home.html", {"services": _active_services()})
 
 
 def prices(request):

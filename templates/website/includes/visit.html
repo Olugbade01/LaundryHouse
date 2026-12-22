@@ -35,13 +35,12 @@
   {% endif %}
 </div>
 
-{# Embedded map — always shown since coordinates are hardcoded #}
+{# Embedded map — lazy-loaded when scrolled into view via JS (intersection observer in site.js) #}
 <div class="visit-map">
   <iframe
-    src="{{ site.map_embed_url }}"
+    data-lazy-src="{{ site.map_embed_url }}"
     title="Map showing the location of {{ BUSINESS_NAME }}"
     allowfullscreen
-    loading="lazy"
     referrerpolicy="no-referrer-when-downgrade">
   </iframe>
   {% if site.map_url %}

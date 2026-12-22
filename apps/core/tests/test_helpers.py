@@ -76,5 +76,7 @@ class RateLimitTests(TestCase):
 class LayoutTests(TestCase):
     def test_home_page_shows_business_name(self):
         response = self.client.get("/")
-        self.assertContains(response, "<title>Adewumi LaundryHouse</title>", html=False)
+        # The home page title includes the business name (with an SEO prefix).
+        self.assertContains(response, "Adewumi LaundryHouse", html=False)
+        self.assertContains(response, "<title>", html=False)
         self.assertContains(response, 'name="viewport"')

@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% load static core_tags %}
-{% block title %}About us | {{ block.super }}{% endblock %}
-{% block meta_description %}About {{ BUSINESS_NAME }} — …so clean. …so crisp.{% endblock %}
+{% block title %}About us | Laundry and dry cleaning in GRA, Ilorin | {{ block.super }}{% endblock %}
+{% block meta_description %}About {{ BUSINESS_NAME }} — professional laundry and dry cleaning in GRA, Ilorin. Walk in or request pickup. Serving Ilorin since 2018.{% endblock %}
 {% block content %}
 
 {# ------------------------------------------------------------------ BANNER #}
@@ -17,8 +17,8 @@
     <div class="row g-4 align-items-center">
       <div class="col-12 col-md-6 order-md-2">
         <div class="video-frame video-frame-tall">
-          <video autoplay muted loop playsinline preload="metadata"
-                  poster="{% static 'img/photos/collected_clothes.jpg' %}" data-bg
+          <video muted loop playsinline preload="none"
+                  poster="{% static 'img/photos/collected_clothes.jpg' %}"
                   aria-label="Freshly cleaned clothes ready for collection">
             <source src="{% static 'video/clean_towels.mp4' %}" type="video/mp4">
           </video>
@@ -33,8 +33,11 @@
           <p class="fs-5 mb-3">We are a professional laundry service dedicated to quality, transparency and convenience. Every item is treated with care, and every transaction is fully receipted.</p>
         {% endif %}
         <div class="d-flex flex-wrap gap-2 mt-3">
+          {% if site.whatsapp %}
+            <a class="btn btn-primary" href="{{ site.whatsapp_link }}" target="_blank" rel="noopener">{% icon "chat" 18 %}Request pickup</a>
+          {% endif %}
           {% if site.show_prices %}
-            <a class="btn btn-primary" href="{% url 'prices' %}">{% icon "tag" 18 %}See our prices</a>
+            <a class="btn {% if site.whatsapp %}btn-outline-primary{% else %}btn-primary{% endif %}" href="{% url 'prices' %}">{% icon "tag" 18 %}See our prices</a>
           {% endif %}
           <a class="btn btn-outline-primary" href="{% url 'contact' %}">{% icon "pin" 18 %}Find us</a>
           {% if not user.is_authenticated %}
@@ -52,7 +55,7 @@
     <p class="section-eyebrow text-center">What we do</p>
     <div class="text-center mb-4">
       <h2 class="mb-1">A full range of laundry and garment care</h2>
-      <p class="text-muted">You can bring your laundry to us, or use our pickup and delivery service and let us do the carrying.</p>
+      <p class="text-muted">You can walk in to us in GRA, Ilorin, or request a pickup and let us do the carrying. <strong>Serving Ilorin since 2018.</strong></p>
     </div>
     {% if services %}
     <div class="row g-3 mb-4">
@@ -89,8 +92,8 @@
     <div class="row g-4 align-items-center">
       <div class="col-12 col-md-6">
         <div class="video-frame">
-          <video autoplay muted loop playsinline preload="metadata"
-                 poster="{% static 'img/photos/washing_machines.jpg' %}" data-bg
+          <video muted loop playsinline preload="none"
+                 poster="{% static 'img/photos/washing_machines.jpg' %}"
                  aria-label="Our industrial washing machines at work">
             <source src="{% static 'video/washing_machine.mp4' %}" type="video/mp4">
           </video>
@@ -198,16 +201,7 @@
 {# ------------------------------------------------------------------ HOW IT WORKS #}
 {% include "website/includes/how_it_works.html" with band="band-white" %}
 
-{# ------------------------------------------------------------------ REVIEWS #}
-<section class="section-band band-soft">
-  <div class="container">
-    <div class="mx-auto text-center" style="max-width:40rem">
-      <p class="section-eyebrow">What our customers say</p>
-      <h2 class="mb-2">Customer reviews are coming soon</h2>
-      <p class="text-muted mb-0">We are collecting feedback from the people who trust us with their clothes. Watch this space.</p>
-    </div>
-  </div>
-</section>
+
 
 {# ------------------------------------------------------------------ GOOD TO KNOW #}
 <section class="section-band band-white">

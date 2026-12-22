@@ -4,13 +4,13 @@
     <div class="text-center mb-4">
       <p class="section-eyebrow">The process</p>
       <h2 class="mb-1">How it works</h2>
-      <p class="text-muted">Four simple steps from drop-off to collection.</p>
+      <p class="text-muted">Drop off or request a pickup — four simple steps from there to collection.</p>
     </div>
     <div class="row g-3">
       <div class="col-12 col-md-6 col-lg-3">
         <div class="card h-100 card-accent-orange"><div class="card-body">
-          <div class="d-flex align-items-center gap-2 mb-2"><span class="step-num">1</span><h3 class="h6 mb-0">Drop off</h3></div>
-          <p class="mb-0 small text-muted">We count your items and hand you a drop-off ticket with your order number.</p>
+          <div class="d-flex align-items-center gap-2 mb-2"><span class="step-num">1</span><h3 class="h6 mb-0">Drop off or request pickup</h3></div>
+          <p class="mb-0 small text-muted">Walk your laundry in to us in GRA, Ilorin, or tap <strong>Request pickup</strong> and we'll come to you. Either way, every item is counted and confirmed before we start.</p>
         </div></div>
       </div>
       <div class="col-12 col-md-6 col-lg-3">
@@ -28,9 +28,16 @@
       <div class="col-12 col-md-6 col-lg-3">
         <div class="card h-100 card-accent-orange"><div class="card-body">
           <div class="d-flex align-items-center gap-2 mb-2"><span class="step-num">4</span><h3 class="h6 mb-0">Collect</h3></div>
-          <p class="mb-0 small text-muted">We notify you the moment your order is ready. Items are handed over once the balance is settled.</p>
+          <p class="mb-0 small text-muted">We notify you the moment your order is ready. Items are handed over and checked with you again when you collect.</p>
         </div></div>
       </div>
     </div>
+    {% if site.whatsapp %}
+    <div class="text-center mt-4">
+      <a class="btn btn-primary" href="{{ site.whatsapp_link }}" target="_blank" rel="noopener">
+        {% icon "chat" 18 %}Request pickup on WhatsApp
+      </a>
+    </div>
+    {% endif %}
   </div>
 </section>
