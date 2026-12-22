@@ -150,6 +150,49 @@ def set_price_active(user, price, is_active, request=None):
 # ---------- Shop-wide pricing settings ----------
 
 @transaction.atomic
+def bulk_set_prices(user, changes, reason="", request=None):
+    """
+    Owner only. Apply a batch of price changes from the grid.
+    `changes` is a list of dicts: {item_type_id, service_id, new_price}.
+    `reason` is required when at least one change updates an existing price.
+    Returns a list of (Price, old_price_or_None) tuples for the review/audit trail.
+    """
+    _require_price_permission(user)
+    reason = (reason or "").strip()
+
+    # Validate every price first so we fail fast before touching the DB.
+    parsed_changes = []
+    for change in changes:
+        raw_price = change.get("new_price")
+        try:
+            price_val = to_money(raw_price)
+        except (InvalidOperation, ValueError, TypeError) as exc:
+            raise ValidationError("Enter a valid price.") from exc
+        if price_val < 0:
+            raise ValidationError("A price cannot be negative.")
+        if price_val > Decimal("999999.99"):
+            raise ValidationError(f"Price {price_val} is too large (maximum ₦999,999.99).")
+        parsed_changes.append((change["item_type_id"], change["service_id"], price_val))
+
+    # Check whether reason is required (any change updates an existing price).
+    if not reason:
+        for it_id, svc_id, _ in parsed_changes:
+            if Price.objects.filter(item_type_id=it_id, service_id=svc_id).exists():
+                raise ValidationError("Give a reason for the price change.")
+
+    results = []
+    for it_id, svc_id, price_val in parsed_changes:
+        item_type = ItemType.objects.get(pk=it_id)
+        service = Service.objects.get(pk=svc_id)
+        existing = Price.objects.filter(item_type=item_type, service=service).first()
+        old_price = existing.current_price if existing else None
+        row = set_price(user, item_type=item_type, service=service,
+                        price=price_val, reason=reason, request=request)
+        results.append((row, old_price))
+    return results
+
+
+@transaction.atomic
 def set_express_percent(user, percent, request=None):
     """Owner only. Orders already marked express keep the percentage they were marked with."""
     _require_price_permission(user)

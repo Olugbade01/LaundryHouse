@@ -24,9 +24,9 @@ class OrderQuerySet(models.QuerySet):
         Adds the money breakdown and `total`. Calculated, never stored:
 
             items_total     = sum of quantity x unit price
-            express_charge  = items_total x express % (rounded to the kobo)
-            discount_total  = discount amount, or (items_total + express_charge) x discount %
-            total           = items_total + express_charge - discount_total + pickup_fee + delivery_fee
+            discount_total  = discount amount, or items_total x discount %
+            express_charge  = (items_total - discount_total) x express % (rounded to nearest naira)
+            total           = items_total - discount_total + express_charge + pickup_fee + delivery_fee
         """
         line_totals = (
             OrderItem.objects.filter(order=OuterRef("pk"))
@@ -39,11 +39,12 @@ class OrderQuerySet(models.QuerySet):
         qs = self.annotate(
             items_total=Coalesce(Subquery(line_totals, output_field=MONEY), Value(Decimal("0.00")),
                                  output_field=MONEY))
-        qs = qs.annotate(express_charge=Round(F("items_total") * F("express_percent") / hundred, 2,
-                                              output_field=MONEY))
         qs = qs.annotate(discount_total=F("discount_amount") + Round(
-            (F("items_total") + F("express_charge")) * F("discount_percent") / hundred, 2, output_field=MONEY))
-        return qs.annotate(total=F("items_total") + F("express_charge") - F("discount_total")
+            F("items_total") * F("discount_percent") / hundred, 2, output_field=MONEY))
+        qs = qs.annotate(express_charge=Round(
+            (F("items_total") - F("discount_total")) * F("express_percent") / hundred, 0,
+            output_field=MONEY))
+        return qs.annotate(total=F("items_total") - F("discount_total") + F("express_charge")
                            + F("pickup_fee") + F("delivery_fee"))
 
     def with_balance(self):

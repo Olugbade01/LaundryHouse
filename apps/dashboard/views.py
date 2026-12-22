@@ -3,6 +3,7 @@ Staff and owner screens. Views only read data and call service functions;
 all rules and permission checks live in the services (apps/*/services.py).
 """
 
+import json
 from decimal import Decimal
 
 from django.contrib import messages
@@ -451,19 +452,39 @@ def receipt(request, receipt_number):
 def service_list(request):
     """The price list grouped by item type. Staff can look; only the owner gets the forms."""
     prices = Price.objects.select_related("item_type", "service")
-    by_type = {}
+    # Build a dict: {(item_type_id, service_id): Price}
+    price_map = {}
     for price in prices:
-        by_type.setdefault(price.item_type_id, []).append(price)
+        price_map[(price.item_type_id, price.service_id)] = price
+
     item_types = list(ItemType.objects.all())
+    services = list(Service.objects.all())
+
+    # Build grid rows: list of (item_type, [(service, price_or_None), ...])
+    # Also track missing count
+    grid_rows = []
+    for it in item_types:
+        row_cells = []
+        has_missing = False
+        for svc in services:
+            p = price_map.get((it.pk, svc.pk))
+            if p is None:
+                has_missing = True
+            row_cells.append((svc, p))
+        grid_rows.append((it, row_cells, has_missing))
+
+    services_json = json.dumps([{"pk": s.pk, "name": s.name} for s in services])
+
     return render(request, "dashboard/service_list.html", {
-        "groups": [(it, by_type.get(it.pk, [])) for it in item_types],
+        "grid_rows": grid_rows,
         "item_types": item_types,
-        "services": Service.objects.all(),
+        "services": services,
         "express_percent": ShopSettings.load().express_percent,
         "price_form": forms.PriceAddForm(),
         "item_type_form": forms.NameForm(prefix="item_type"),
         "service_form": forms.NameForm(prefix="service"),
         "express_form": forms.ExpressForm(initial={"express_percent": ShopSettings.load().express_percent}),
+        "services_json": services_json,
     })
 
 
@@ -554,6 +575,76 @@ def service_edit(request, service_id):
             messages.success(request, "Service saved.")
             return redirect("dashboard:service_list")
     return render(request, "dashboard/name_edit.html", {"obj": obj, "kind": "Service", "form": form})
+
+
+@owner_required
+@require_POST
+def price_bulk_preview(request):
+    """Parse a JSON batch of price changes and show a review screen. No DB writes."""
+    try:
+        changes_raw = json.loads(request.POST.get("changes", "[]"))
+    except (json.JSONDecodeError, ValueError):
+        messages.error(request, "Invalid price data.")
+        return redirect("dashboard:service_list")
+
+    reason = request.POST.get("reason", "").strip()
+    preview = []
+    reason_required = False
+    for ch in changes_raw:
+        try:
+            it = ItemType.objects.get(pk=ch["item_type_id"])
+            svc = Service.objects.get(pk=ch["service_id"])
+        except (ItemType.DoesNotExist, Service.DoesNotExist, KeyError):
+            continue
+        existing = Price.objects.filter(item_type=it, service=svc).first()
+        is_update = existing is not None
+        if is_update:
+            reason_required = True
+        preview.append({
+            "item_type_name": it.name,
+            "service_name": svc.name,
+            "old_price": existing.current_price if existing else None,
+            "new_price": ch.get("new_price"),
+            "is_update": is_update,
+            "item_type_id": it.pk,
+            "service_id": svc.pk,
+        })
+
+    return render(request, "dashboard/price_bulk_preview.html", {
+        "preview": preview,
+        "changes_json": request.POST.get("changes", "[]"),
+        "reason": reason,
+        "reason_required": reason_required,
+    })
+
+
+@owner_required
+@require_POST
+def price_bulk_save(request):
+    """Apply a JSON batch of price changes from the preview form."""
+    try:
+        changes = json.loads(request.POST.get("changes", "[]"))
+    except (json.JSONDecodeError, ValueError):
+        messages.error(request, "Invalid price data.")
+        return redirect("dashboard:service_list")
+
+    reason = request.POST.get("reason", "").strip()
+    try:
+        results = catalog.bulk_set_prices(request.user, changes, reason=reason, request=request)
+    except ValidationError as exc:
+        messages.error(request, _errors(exc))
+        return redirect("dashboard:service_list")
+
+    messages.success(request, f"{len(results)} price{'s' if len(results) != 1 else ''} saved.")
+    return redirect("dashboard:service_list")
+
+
+@owner_required
+def price_history(request, price_id):
+    """Fragment showing full price history for one (item type, service) pair."""
+    price = get_object_or_404(Price.objects.select_related("item_type", "service"), pk=price_id)
+    history = price.price_changes.select_related("changed_by").order_by("-changed_at")
+    return render(request, "dashboard/price_history.html", {"price": price, "history": history})
 
 
 @owner_required

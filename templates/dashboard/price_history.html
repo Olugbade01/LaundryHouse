@@ -1,0 +1,32 @@
+{% load core_tags %}
+<h2 class="h5 mb-3" id="pg-hist-title">{{ price.item_type.name }} – {{ price.service.name }} price history</h2>
+{% if history %}
+<table class="table table-sm table-borderless" style="font-size:.88rem">
+  <thead>
+    <tr class="text-muted small">
+      <th>Date</th>
+      <th>Change</th>
+      <th>By</th>
+      <th>Reason</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for change in history %}
+    <tr>
+      <td class="text-nowrap text-muted">{{ change.changed_at|date:"j M Y, H:i" }}</td>
+      <td class="text-nowrap">
+        {% if change.old_price %}
+          {{ change.old_price|naira }} → <strong>{{ change.new_price|naira }}</strong>
+        {% else %}
+          <span class="pg-price-badge">First price</span> {{ change.new_price|naira }}
+        {% endif %}
+      </td>
+      <td class="text-nowrap">{{ change.changed_by.full_name }}</td>
+      <td>{{ change.reason }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="text-muted">No history for this pair.</p>
+{% endif %}

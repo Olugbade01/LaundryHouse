@@ -1,0 +1,70 @@
+{% extends "base.html" %}{% load core_tags %}
+{% block title %}Review price changes | {{ block.super }}{% endblock %}
+{% block content %}
+<div style="max-width:48rem">
+  <p><a href="{% url 'dashboard:service_list' %}">&larr; Back to the price list</a></p>
+  <h1 class="h3 mb-1">Review price changes</h1>
+  <p class="text-muted mb-4">{{ preview|length }} change{{ preview|length|pluralize }} to apply. Check the table below, then confirm.</p>
+
+  <div class="pg-wrap mb-4">
+    <table class="pg-preview-table">
+      <thead>
+        <tr>
+          <th>Item</th>
+          <th>Service</th>
+          <th>Old price</th>
+          <th></th>
+          <th>New price</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in preview %}
+        <tr>
+          <td>{{ row.item_type_name }}</td>
+          <td>{{ row.service_name }}</td>
+          <td>
+            {% if row.old_price %}
+              {{ row.old_price|naira }}
+            {% else %}
+              <span class="pg-price-badge">New</span>
+            {% endif %}
+          </td>
+          <td style="color:var(--lh-muted)">→</td>
+          <td class="pg-price-new">₦{{ row.new_price }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="text-center text-muted py-3">No changes to apply.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <form method="post" action="{% url 'dashboard:price_bulk_save' %}">
+    {% csrf_token %}
+    <input type="hidden" name="changes" value="{{ changes_json }}">
+
+    <div class="mb-3">
+      <label for="pg-reason" class="form-label fw-semibold">
+        Reason for changes{% if reason_required %} <span class="text-danger">*</span>{% endif %}
+      </label>
+      {% if reason_required %}
+      <p class="small text-muted mb-1">Required because at least one change updates an existing price.</p>
+      {% else %}
+      <p class="small text-muted mb-1">Optional when all changes are new prices.</p>
+      {% endif %}
+      <textarea class="form-control" id="pg-reason" name="reason" rows="2"
+                {% if reason_required %}required{% endif %}
+                placeholder="e.g. Annual price review, January 2026">{{ reason }}</textarea>
+    </div>
+
+    {% if preview %}
+    <div class="d-flex gap-2">
+      <button class="btn btn-primary" type="submit">Confirm and save</button>
+      <a class="btn btn-outline-secondary" href="{% url 'dashboard:service_list' %}">Cancel</a>
+    </div>
+    {% else %}
+    <a class="btn btn-outline-secondary" href="{% url 'dashboard:service_list' %}">Back</a>
+    {% endif %}
+  </form>
+</div>
+{% endblock %}
