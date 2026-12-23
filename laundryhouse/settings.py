@@ -75,6 +75,8 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    # Enforces a single active session for the owner.
+    "apps.core.middleware.SingleSessionMiddleware",
     # Must be last: blocks locked-out logins.
     "axes.middleware.AxesMiddleware",
 ]

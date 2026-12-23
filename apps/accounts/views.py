@@ -6,11 +6,12 @@ from django.core.exceptions import ValidationError
 from django.shortcuts import redirect, render
 from django.utils import timezone
 
+from apps.accounts.roles import is_shop_staff
 from apps.audit.services import record
 from apps.core.ratelimit import client_ip, is_rate_limited
 
 from . import services
-from .forms import RegisterForm, ResendCodeForm, VerifyEmailForm
+from .forms import RegisterForm, ResendCodeForm, StaffOTPForm, VerifyEmailForm
 from .models import normalize_email
 
 # Request limits, per IP address or per email address, per hour.
@@ -19,8 +20,13 @@ RESET_LIMIT_PER_EMAIL = 3
 REGISTER_LIMIT_PER_IP = 10
 VERIFY_LIMIT_PER_IP = 20
 RESEND_LIMIT_PER_EMAIL = 3
+OTP_LIMIT_PER_IP = 20
+OTP_LIMIT_PER_USER = 5
 HOUR = 60 * 60
 LOGIN_BACKEND = "apps.accounts.backends.VerifiedEmailBackend"
+
+# Session key that holds the pending user pk during the WhatsApp OTP step.
+PENDING_OTP_KEY = "pending_whatsapp_otp_uid"
 
 
 def _too_many(request):
@@ -39,6 +45,28 @@ class LoginView(auth_views.LoginView):
         context.pop("site", None)
         context.pop("site_name", None)
         return context
+
+    def form_valid(self, form):
+        """
+        After credentials check: staff and owner must complete a WhatsApp OTP step
+        before they are fully logged in. Customers log straight in.
+        """
+        user = form.get_user()
+        if is_shop_staff(user):
+            # Store the user pk in the session and send the OTP via WhatsApp.
+            try:
+                wa_link = services.send_whatsapp_otp(user)
+            except ValidationError as exc:
+                form.add_error(None, " ".join(exc.messages))
+                return self.form_invalid(form)
+            self.request.session[PENDING_OTP_KEY] = user.pk
+            self.request.session["pending_otp_wa_link"] = wa_link
+            # Preserve the original ?next= so the OTP view can honour it after login.
+            next_url = self.request.POST.get("next", "") or self.request.GET.get("next", "")
+            self.request.session["pending_otp_next"] = next_url
+            record("auth.whatsapp_otp_sent", actor=user, obj=user, request=self.request)
+            return redirect("staff_otp")
+        return super().form_valid(form)
 
 
 class PasswordResetView(auth_views.PasswordResetView):
@@ -127,3 +155,63 @@ def resend_code(request):
         messages.info(request, "If that email has an account waiting to be verified, we've sent a new code.")
         return redirect("verify_email")
     return render(request, "accounts/resend_code.html", {"form": form})
+
+
+# ---------- WhatsApp OTP step (staff and owner only) ----------
+
+def staff_otp(request):
+    """
+    Second login step for staff and owner. The user typed their password on the login
+    page; now they enter the 6-digit code sent to their WhatsApp.
+    """
+    user_id = request.session.get(PENDING_OTP_KEY)
+    if not user_id:
+        # No pending OTP — the user came here directly. Send them to the login page.
+        return redirect("login")
+
+    form = StaffOTPForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        if (is_rate_limited(f"otp-ip:{client_ip(request)}", OTP_LIMIT_PER_IP, HOUR)
+                or is_rate_limited(f"otp-user:{user_id}", OTP_LIMIT_PER_USER, HOUR)):
+            return _too_many(request)
+        try:
+            user = services.verify_whatsapp_otp(user_id, form.cleaned_data["code"], request=request)
+        except ValidationError as exc:
+            form.add_error("code", exc)
+        else:
+            # Clear the pending key, do single-session enforcement, then log in.
+            request.session.pop(PENDING_OTP_KEY, None)
+            next_url = request.session.pop("pending_otp_next", "")
+            login(request, user, backend=LOGIN_BACKEND)
+            # Enforce single session for the owner now that the session key is set.
+            services.enforce_single_session(user, request.session.session_key)
+            messages.success(request, f"Welcome back, {user.get_short_name()}.")
+            return redirect(next_url or settings.LOGIN_REDIRECT_URL)
+
+    return render(request, "accounts/staff_otp.html", {
+        "form": form,
+        "wa_link": request.session.get("pending_otp_wa_link", ""),
+    })
+
+
+def resend_staff_otp(request):
+    """
+    Staff member requests a fresh WhatsApp OTP without going back through the login form.
+    Rate-limited the same as the OTP entry.
+    """
+    if request.method != "POST":
+        return redirect("staff_otp")
+    user_id = request.session.get(PENDING_OTP_KEY)
+    if not user_id:
+        return redirect("login")
+    if (is_rate_limited(f"otp-ip:{client_ip(request)}", OTP_LIMIT_PER_IP, HOUR)
+            or is_rate_limited(f"otp-user:{user_id}", OTP_LIMIT_PER_USER, HOUR)):
+        return _too_many(request)
+    from .models import User
+    try:
+        user = User.objects.get(pk=user_id, is_active=True)
+        services.send_whatsapp_otp(user)
+    except (User.DoesNotExist, ValidationError):
+        pass  # same response either way — don't reveal why
+    messages.info(request, "A new code has been sent to your WhatsApp.")
+    return redirect("staff_otp")

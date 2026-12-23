@@ -57,7 +57,13 @@
     <div class="card mb-3"><div class="card-body">
       <h2 class="h6 text-muted">Change status</h2>
       <form method="post" action="{% url 'dashboard:status_change' order.order_number %}">{% csrf_token %}
+        <input type="hidden" name="expected_status" value="{{ order.status }}">
         <input class="form-control mb-2" name="note" placeholder="Note (optional)" maxlength="300">
+        {% if is_owner %}
+        <div class="mb-2">
+          <textarea class="form-control" name="reason" rows="2" maxlength="300" placeholder="Reason (required for backward moves)"></textarea>
+        </div>
+        {% endif %}
         <div class="d-flex flex-wrap gap-2">
           {% for value, label in next_statuses %}
             <button class="btn btn-primary" name="status" value="{{ value }}">{{ label }}</button>
@@ -224,9 +230,20 @@
 
     <div class="card"><div class="card-body">
       <h2 class="h6 text-muted">Status history</h2>
+      {% with last_history=last_history %}
+      {% if last_history %}
+      <p class="small text-muted mb-2">Last updated by
+        {% if last_history.changed_by %}{{ last_history.changed_by.full_name }}{% else %}System{% endif %}
+        ({% if last_history.role_backfilled %}Backfilled{% elif last_history.role == "owner" %}Owner{% elif last_history.role == "staff" %}Staff{% elif last_history.role == "customer" %}Customer{% elif last_history.role == "system" %}System{% else %}Unknown{% endif %})
+        at {{ last_history.changed_at|date:"j M Y, H:i" }}
+      </p>
+      {% endif %}
+      {% endwith %}
       <ul class="list-unstyled mb-0 small">
         {% for h in history %}
-          <li class="mb-1">{{ h.changed_at|date:"j M Y, H:i" }}: <strong>{{ h.get_to_status_display }}</strong>{% if h.changed_by %} by {{ h.changed_by.full_name }}{% endif %}{% if h.note %} ({{ h.note }}){% endif %}</li>
+          <li class="mb-1">{{ h.changed_at|date:"j M Y, H:i" }}: <strong>{{ h.get_to_status_display }}</strong>{% if h.changed_by %} by {{ h.changed_by.full_name }}{% else %} by System{% endif %}
+            ({% if h.role_backfilled %}Backfilled{% elif h.role == "owner" %}Owner{% elif h.role == "staff" %}Staff{% elif h.role == "customer" %}Customer{% elif h.role == "system" %}System{% else %}Unknown{% endif %})
+            {% if h.note %} — {{ h.note }}{% endif %}</li>
         {% endfor %}
       </ul>
     </div></div>

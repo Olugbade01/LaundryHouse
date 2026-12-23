@@ -163,7 +163,22 @@ class RemoveDiscountForm(forms.Form):
 
 class StatusForm(forms.Form):
     status = forms.ChoiceField(choices=Order.Status.choices)
+    expected_status = forms.ChoiceField(choices=Order.Status.choices, widget=forms.HiddenInput())
     note = forms.CharField(max_length=300, required=False)
+    reason = forms.CharField(max_length=300, required=False,
+                             widget=forms.Textarea(attrs={"rows": 2}),
+                             help_text="Required for backward moves (owner only).")
+
+
+class StatusConflictForm(forms.Form):
+    """Confirmation form shown when a stale-status conflict is detected."""
+
+    expected_status = forms.ChoiceField(choices=Order.Status.choices, widget=forms.HiddenInput())
+    to_status = forms.ChoiceField(choices=Order.Status.choices, widget=forms.HiddenInput())
+    note = forms.CharField(max_length=300, required=False)
+    reason = forms.CharField(max_length=300, required=False,
+                             widget=forms.Textarea(attrs={"rows": 2}),
+                             help_text="Required for backward moves (owner only).")
 
 
 class CancelForm(forms.Form):

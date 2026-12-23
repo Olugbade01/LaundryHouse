@@ -9,7 +9,7 @@ from decimal import Decimal, InvalidOperation
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 
-from apps.accounts.roles import is_shop_staff
+from apps.accounts.roles import is_owner, is_shop_staff
 from apps.audit.services import record
 from apps.catalog.models import Price, ShopSettings
 from apps.core.money import format_naira, to_money
@@ -32,6 +32,28 @@ MANUAL_TRANSITIONS = {
     S.READY: [S.PROCESSING],
 }
 CLOSED = [S.COLLECTED, S.CANCELLED]
+
+# Forward order for determining backward moves: earlier index = earlier in the flow.
+_STATUS_ORDER = [S.RECEIVED, S.PROCESSING, S.READY]
+
+
+class StaleStatusError(ValidationError):
+    """
+    Raised when the order's current status doesn't match what the caller expected.
+    Carries enough information to build a conflict confirmation UI.
+    """
+
+    def __init__(self, *, current_status, current_status_display, entry, requested_to_status):
+        self.current_status = current_status
+        self.current_status_display = current_status_display
+        self.changed_by = entry.changed_by if entry else None
+        self.changed_at = entry.changed_at if entry else None
+        self.changer_role = entry.role if entry else ""
+        self.requested_to_status = requested_to_status
+        super().__init__(
+            f"The order status has changed to {current_status_display!r} since you loaded the page. "
+            "Please review the conflict and confirm your action."
+        )
 
 
 def order_has_payment(order):
@@ -68,11 +90,32 @@ def _set_status(order, to_status, user, note=""):
     from_status = order.status
     order.status = to_status
     order.save(update_fields=["status"])
-    OrderStatusHistory.objects.create(order=order, from_status=from_status, to_status=to_status,
-                                      changed_by=user, note=note)
+    role = ""
+    if user is None:
+        role = OrderStatusHistory.Role.SYSTEM
+    elif is_owner(user):
+        role = OrderStatusHistory.Role.OWNER
+    elif is_shop_staff(user):
+        role = OrderStatusHistory.Role.STAFF
+    OrderStatusHistory.objects.create(
+        order=order,
+        from_status=from_status,
+        to_status=to_status,
+        changed_by=user,
+        note=note,
+        role=role,
+        role_backfilled=False,
+    )
 
 
-def allowed_next_statuses(order):
+def allowed_next_statuses(order, user=None):
+    """
+    Returns the list of statuses this user can manually set from the current order status.
+    Staff: only the transitions defined in MANUAL_TRANSITIONS.
+    Owner: any non-terminal, non-current status (they can jump further back, but need a reason).
+    """
+    if user is not None and is_owner(user):
+        return [s for s in _STATUS_ORDER if s != order.status]
     return MANUAL_TRANSITIONS.get(order.status, [])
 
 
@@ -166,7 +209,9 @@ def create_order(user, *, customer_name, customer_phone, items, customer_email="
     for item in items:
         _add_item(order, item["price_id"], item["quantity"], item.get("description", ""))
     OrderStatusHistory.objects.create(order=order, from_status="", to_status=S.RECEIVED, changed_by=user,
-                                      note="Order created")
+                                      note="Order created",
+                                      role=OrderStatusHistory.Role.OWNER if is_owner(user) else OrderStatusHistory.Role.STAFF,
+                                      role_backfilled=False)
     record("order.create", actor=user, obj=order,
            details={"order_number": order.order_number, "guest": account is None,
                     "pickup_fee": str(pickup_fee), "delivery_fee": str(delivery_fee),
@@ -225,14 +270,54 @@ def remove_item(user, item, request=None):
 
 
 @transaction.atomic
-def change_status(user, order, to_status, note="", request=None):
+def change_status(user, order, to_status, *, expected_status, note="", reason="", request=None):
+    """
+    Manual status change. `expected_status` is the status the caller saw on screen.
+    Raises StaleStatusError if the order has been updated since the page was loaded.
+    Staff: transitions from MANUAL_TRANSITIONS only; no reason required.
+    Owner: any non-terminal status; backward moves require a reason.
+    """
     _require_staff(user)
     order = _lock(order)
-    if to_status not in allowed_next_statuses(order):
-        raise ValidationError(
-            f"Can't change from {order.get_status_display()} to {S(to_status).label} here.")
+
+    # Stale-read check: must happen after the row lock.
+    if order.status != expected_status:
+        entry = order.status_history.last()
+        raise StaleStatusError(
+            current_status=order.status,
+            current_status_display=S(order.status).label,
+            entry=entry,
+            requested_to_status=to_status,
+        )
+
+    if is_owner(user):
+        # Owners can move to any non-terminal status.
+        if order.status in CLOSED:
+            raise ValidationError(
+                f"This order is already {order.get_status_display().lower()}. Nothing can be changed."
+            )
+        if to_status in CLOSED or to_status == order.status:
+            raise ValidationError(
+                f"Can't change to {S(to_status).label} here."
+            )
+        if to_status not in _STATUS_ORDER:
+            raise ValidationError(f"Unknown status: {to_status!r}.")
+        # Backward move requires a reason.
+        current_index = _STATUS_ORDER.index(order.status) if order.status in _STATUS_ORDER else -1
+        to_index = _STATUS_ORDER.index(to_status) if to_status in _STATUS_ORDER else -1
+        is_backward = to_index < current_index
+        if is_backward and not (reason or "").strip():
+            raise ValidationError("Give a reason for moving the order backward.")
+    else:
+        # Staff: only the allowed manual transitions.
+        if to_status not in allowed_next_statuses(order):
+            raise ValidationError(
+                f"Can't change from {order.get_status_display()} to {S(to_status).label} here."
+            )
+
+    combined_note = " | ".join(filter(None, [(reason or "").strip(), (note or "").strip()]))
     from_status = order.status
-    _set_status(order, to_status, user, note)
+    _set_status(order, to_status, user, combined_note)
     record("order.status", actor=user, obj=order, details={"from": from_status, "to": to_status},
            request=request)
     if to_status == S.READY:
@@ -508,7 +593,9 @@ def create_online_order(user, *, items, delivery_type, delivery_address="", note
     for item in items:
         _add_item(order, item["price_id"], item["quantity"], item.get("description", ""))
     OrderStatusHistory.objects.create(order=order, from_status="", to_status=S.RECEIVED,
-                                      changed_by=user, note="Online order placed by customer")
+                                      changed_by=user, note="Online order placed by customer",
+                                      role=OrderStatusHistory.Role.CUSTOMER,
+                                      role_backfilled=False)
     record("order.create_online", actor=user, obj=order,
            details={"order_number": order.order_number, "delivery_type": delivery_type,
                     "has_address": bool(order.delivery_address)}, request=request)
@@ -572,7 +659,9 @@ def create_imported_order(user, *, customer_name, customer_phone, customer_whats
         for item, qty in handed_over:
             CollectionLine.objects.create(collection=collection, order_item=item, quantity=qty)
     OrderStatusHistory.objects.create(order=order, from_status="", to_status=status, changed_by=user,
-                                      note=f"Imported from old record {old_reference}".strip())
+                                      note=f"Imported from old record {old_reference}".strip(),
+                                      role=OrderStatusHistory.Role.OWNER,
+                                      role_backfilled=False)
     record("order.import", actor=user, obj=order,
            details={"order_number": order.order_number, "old_reference": old_reference,
                     "handed_over_before": {str(i.pk): q for i, q in handed_over}}, request=request)

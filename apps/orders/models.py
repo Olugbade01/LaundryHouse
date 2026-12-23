@@ -199,6 +199,12 @@ class OrderItem(models.Model):
 class OrderStatusHistory(AppendOnlyModel):
     """Every status change, with who and when. Never changed or deleted."""
 
+    class Role(models.TextChoices):
+        OWNER = "owner", "Owner"
+        STAFF = "staff", "Staff"
+        CUSTOMER = "customer", "Customer"
+        SYSTEM = "system", "System"
+
     order = models.ForeignKey(Order, on_delete=models.PROTECT, related_name="status_history")
     from_status = models.CharField(max_length=20, choices=Order.Status.choices, blank=True)  # blank = new order
     to_status = models.CharField(max_length=20, choices=Order.Status.choices)
@@ -206,6 +212,10 @@ class OrderStatusHistory(AppendOnlyModel):
                                    on_delete=models.PROTECT, related_name="+")
     changed_at = models.DateTimeField(default=timezone.now)
     note = models.CharField(max_length=300, blank=True)
+    # Role of the actor who made this change. Blank for legacy rows awaiting backfill.
+    role = models.CharField(max_length=20, choices=Role.choices, blank=True, default="")
+    # True for rows whose role was set by the data migration, not the application.
+    role_backfilled = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["changed_at", "id"]

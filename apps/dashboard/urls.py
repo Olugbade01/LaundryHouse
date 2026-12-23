@@ -17,6 +17,7 @@ urlpatterns = [
     path("orders/<str:number>/items/<int:item_id>/edit/", views.item_edit, name="item_edit"),
     path("orders/<str:number>/items/<int:item_id>/remove/", views.item_remove, name="item_remove"),
     path("orders/<str:number>/status/", views.status_change, name="status_change"),
+    path("orders/<str:number>/status/conflict/", views.status_conflict, name="status_conflict"),
     path("orders/<str:number>/cancel/", views.order_cancel, name="order_cancel"),
     path("orders/<str:number>/charges/", views.fees_set, name="fees_set"),
     path("orders/<str:number>/express/", views.express_set, name="express_set"),

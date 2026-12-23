@@ -47,6 +47,9 @@ class User(AbstractBaseUser, PermissionsMixin):
     email_verified_at = models.DateTimeField(null=True, blank=True)
     phone_verified_at = models.DateTimeField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
+    # Tracks the owner's current session so a second login from another device is refused.
+    # Only populated for the owner; null for all other users.
+    active_session_key = models.CharField(max_length=40, blank=True, default="")
     is_staff = models.BooleanField(
         default=False, help_text="Can open the Django admin site. Give this to the owner only."
     )
@@ -103,12 +106,13 @@ class User(AbstractBaseUser, PermissionsMixin):
 
 class VerificationCode(models.Model):
     """
-    A one-time code sent to confirm an email (SMS later). Only a hash is stored.
-    A new code replaces any earlier unused one for the same user.
+    A one-time code sent to confirm an email or for a WhatsApp login OTP.
+    Only a hash is stored. A new code replaces any earlier unused one for the same user and channel.
     """
 
     EMAIL = "email"
-    CHANNELS = [(EMAIL, "Email")]
+    WHATSAPP = "whatsapp"
+    CHANNELS = [(EMAIL, "Email"), (WHATSAPP, "WhatsApp")]
     MAX_ATTEMPTS = 5
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="verification_codes")

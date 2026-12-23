@@ -29,4 +29,7 @@ urlpatterns = [
     ),
     # Google OAuth2
     path("social/", include("social_django.urls", namespace="social")),
+    # WhatsApp OTP second step (staff and owner only)
+    path("staff-otp/", views.staff_otp, name="staff_otp"),
+    path("staff-otp/resend/", views.resend_staff_otp, name="resend_staff_otp"),
 ]

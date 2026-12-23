@@ -1,7 +1,8 @@
-"""Customer sign-up and email verification."""
+"""Customer sign-up, email verification, and staff/owner WhatsApp OTP."""
 
 import secrets
 from datetime import timedelta
+from urllib.parse import quote
 
 from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
@@ -16,7 +17,8 @@ from apps.audit.services import record
 from .models import User, VerificationCode, normalize_email
 
 CODE_LIFETIME = timedelta(minutes=15)
-WRONG_CODE = "That code is not right or has expired. Check the latest email, or request a new code."
+WHATSAPP_OTP_LIFETIME = timedelta(minutes=10)
+WRONG_CODE = "That code is not right or has expired. Check the latest message, or request a new code."
 
 
 @transaction.atomic
@@ -92,3 +94,86 @@ def update_my_details(user, *, full_name, phone, request=None):
     if changed:
         record("account.details_changed", actor=user, obj=user, details=changed, request=request)
     return user
+
+
+# ---------- WhatsApp OTP (staff and owner login) ----------
+
+def send_whatsapp_otp(user):
+    """
+    Issue a fresh 6-digit OTP for a staff/owner login attempt. Replaces any unused
+    earlier OTP for this user. Returns the wa.me link the browser should open.
+    If the user has no WhatsApp number recorded, raises ValidationError.
+    """
+    whatsapp = user.phone  # staff/owner phones are required at account creation
+    if not whatsapp:
+        raise ValidationError(
+            "No WhatsApp number is on your account. Ask the owner to add one before you can log in."
+        )
+    code = f"{secrets.randbelow(10 ** 6):06d}"
+    with transaction.atomic():
+        user.verification_codes.filter(
+            channel=VerificationCode.WHATSAPP, used_at__isnull=True
+        ).delete()
+        VerificationCode.objects.create(
+            user=user,
+            channel=VerificationCode.WHATSAPP,
+            code_hash=make_password(code),
+            expires_at=timezone.now() + WHATSAPP_OTP_LIFETIME,
+        )
+    text = (
+        f"Your {settings.BUSINESS_NAME} login code is: {code}\n"
+        f"It expires in {int(WHATSAPP_OTP_LIFETIME.total_seconds() // 60)} minutes.\n"
+        "If you did not try to log in, contact the owner immediately."
+    )
+    digits = "".join(c for c in whatsapp if c.isdigit())
+    return f"https://wa.me/{digits}?text={quote(text)}"
+
+
+def verify_whatsapp_otp(user_id, code, request=None):
+    """
+    Check the WhatsApp OTP for the given user. Returns the user on success, raises
+    ValidationError on failure. Counts failed attempts (max 5) like email codes.
+    """
+    with transaction.atomic():
+        try:
+            user = User.objects.get(pk=user_id, is_active=True)
+        except User.DoesNotExist:
+            raise ValidationError(WRONG_CODE)
+
+        entry = (
+            VerificationCode.objects.select_for_update()
+            .filter(user=user, channel=VerificationCode.WHATSAPP, used_at__isnull=True)
+            .first()
+        )
+        ok = False
+        if entry and entry.is_usable():
+            entry.attempts += 1
+            ok = check_password((code or "").strip(), entry.code_hash)
+            if ok:
+                entry.used_at = timezone.now()
+            entry.save(update_fields=["attempts", "used_at"])
+
+    if not ok:
+        raise ValidationError(WRONG_CODE)
+    record("auth.whatsapp_otp_verified", actor=user, obj=user, request=request)
+    return user
+
+
+def enforce_single_session(user, new_session_key):
+    """
+    For the owner: delete the previous session so the old device is logged out,
+    then record the new session key. No-op for non-owner users.
+    """
+    from apps.accounts.roles import is_owner
+
+    if not is_owner(user):
+        return
+    old_key = user.active_session_key
+    if old_key and old_key != new_session_key:
+        from django.contrib.sessions.backends.db import SessionStore
+        try:
+            SessionStore(old_key).delete()
+        except Exception:
+            pass  # already expired — that's fine
+    user.active_session_key = new_session_key
+    user.save(update_fields=["active_session_key"])

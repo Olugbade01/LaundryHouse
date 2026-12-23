@@ -134,7 +134,7 @@ def order_new(request):
 @staff_required
 def order_detail(request, number):
     order = _get_order(number)
-    next_statuses = orders.allowed_next_statuses(order)
+    next_statuses = orders.allowed_next_statuses(order, request.user)
     items = order.items.with_collected().select_related("item_type", "service")
     is_open = order.status not in orders.CLOSED
     can_edit_items = orders.can_edit_items(request.user, order)
@@ -146,6 +146,7 @@ def order_detail(request, number):
                                          .prefetch_related("lines__order_item__item_type",
                                                            "lines__order_item__service"),
         "history": order.status_history.select_related("changed_by"),
+        "last_history": order.status_history.select_related("changed_by").last(),
         "can_edit_items": can_edit_items,
         "add_item_form": forms.AddItemForm(),
         "fees_form": forms.FeesForm(prefix="fees", initial={"pickup_fee": order.pickup_fee,
@@ -226,12 +227,102 @@ def status_change(request, number):
     form = forms.StatusForm(request.POST)
     if form.is_valid():
         try:
-            orders.change_status(request.user, order, form.cleaned_data["status"],
-                                 note=form.cleaned_data["note"], request=request)
+            orders.change_status(
+                request.user, order,
+                form.cleaned_data["status"],
+                expected_status=form.cleaned_data["expected_status"],
+                note=form.cleaned_data["note"],
+                reason=form.cleaned_data.get("reason", ""),
+                request=request,
+            )
             messages.success(request, "Status updated.")
+        except orders.StaleStatusError as exc:
+            # Store conflict info in session and redirect to the conflict page.
+            changed_by_name = exc.changed_by.full_name if exc.changed_by else "System"
+            request.session["status_conflict"] = {
+                "order_number": order.order_number,
+                "to_status": form.cleaned_data["status"],
+                "expected_status": exc.current_status,
+                "changed_by_name": changed_by_name,
+                "changed_by_role": exc.changer_role,
+                "changed_at": exc.changed_at.isoformat() if exc.changed_at else None,
+                "note": form.cleaned_data["note"],
+                "reason": form.cleaned_data.get("reason", ""),
+            }
+            return redirect("dashboard:status_conflict", number=order.order_number)
         except ValidationError as exc:
             messages.error(request, _errors(exc))
     return redirect("dashboard:order_detail", number=number)
+
+
+@staff_required
+def status_conflict(request, number):
+    """Show a conflict confirmation page when the order status changed since the page loaded."""
+    conflict = request.session.get("status_conflict")
+    if not conflict or conflict.get("order_number") != number:
+        return redirect("dashboard:order_detail", number=number)
+
+    order = _get_order(number)
+
+    if request.method == "POST":
+        form = forms.StatusConflictForm(request.POST)
+        if form.is_valid():
+            try:
+                orders.change_status(
+                    request.user, order,
+                    form.cleaned_data["to_status"],
+                    expected_status=form.cleaned_data["expected_status"],
+                    note=form.cleaned_data["note"],
+                    reason=form.cleaned_data.get("reason", ""),
+                    request=request,
+                )
+                # Clear the session conflict key on success.
+                request.session.pop("status_conflict", None)
+                messages.success(request, "Status updated.")
+                return redirect("dashboard:order_detail", number=number)
+            except orders.StaleStatusError as exc:
+                # Another race: update conflict data and re-show the page.
+                changed_by_name = exc.changed_by.full_name if exc.changed_by else "System"
+                request.session["status_conflict"] = {
+                    "order_number": order.order_number,
+                    "to_status": form.cleaned_data["to_status"],
+                    "expected_status": exc.current_status,
+                    "changed_by_name": changed_by_name,
+                    "changed_by_role": exc.changer_role,
+                    "changed_at": exc.changed_at.isoformat() if exc.changed_at else None,
+                    "note": form.cleaned_data["note"],
+                    "reason": form.cleaned_data.get("reason", ""),
+                }
+                # Reload the page with the new conflict data.
+                conflict = request.session["status_conflict"]
+                # Fall through to render below.
+            except ValidationError as exc:
+                messages.error(request, _errors(exc))
+                return redirect("dashboard:order_detail", number=number)
+
+    # Build the form pre-filled with the current expected_status.
+    from django.utils.dateparse import parse_datetime
+    changed_at = None
+    if conflict.get("changed_at"):
+        changed_at = parse_datetime(conflict["changed_at"])
+
+    to_status = conflict["to_status"]
+    to_status_label = Order.Status(to_status).label if to_status in Order.Status.values else to_status
+
+    form = forms.StatusConflictForm(initial={
+        "expected_status": conflict["expected_status"],
+        "to_status": to_status,
+        "note": conflict.get("note", ""),
+        "reason": conflict.get("reason", ""),
+    })
+
+    return render(request, "dashboard/status_conflict.html", {
+        "order": order,
+        "conflict": conflict,
+        "to_status_label": to_status_label,
+        "changed_at": changed_at,
+        "form": form,
+    })
 
 
 @staff_required

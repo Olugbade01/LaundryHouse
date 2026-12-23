@@ -54,7 +54,7 @@ class CloseTests(TestCase):
             "payment": lambda: record_payment(self.staff, self.order, amount=Decimal("1"), method="cash"),
             "refund": lambda: issue_refund(self.owner, self.order, amount=Decimal("1"), method="cash", reason="x"),
             "reversal": lambda: reverse_transaction(self.owner, self.receipt.transaction, reason="x"),
-            "status": lambda: services.change_status(self.owner, self.order, S.PROCESSING),
+            "status": lambda: services.change_status(self.owner, self.order, S.PROCESSING, expected_status=S.COLLECTED),
             "add item": lambda: services.add_item(self.owner, self.order, price_id=self.item.service_id, quantity=1),
             "edit item": lambda: services.update_item(self.owner, self.item, quantity=3, description=""),
             "cancel": lambda: services.cancel_order(self.owner, self.order, "x"),

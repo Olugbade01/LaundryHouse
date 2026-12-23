@@ -109,8 +109,8 @@ class StatusTests(TestCase):
         self.order = make_order(self.staff)
 
     def test_normal_flow_is_recorded(self):
-        services.change_status(self.staff, self.order, S.PROCESSING)
-        services.change_status(self.staff, self.order, S.READY, note="On rack 3")
+        services.change_status(self.staff, self.order, S.PROCESSING, expected_status=S.RECEIVED)
+        services.change_status(self.staff, self.order, S.READY, expected_status=S.PROCESSING, note="On rack 3")
         self.order.refresh_from_db()
         self.assertEqual(self.order.status, S.READY)
         steps = list(self.order.status_history.values_list("from_status", "to_status", "changed_by"))
@@ -118,8 +118,8 @@ class StatusTests(TestCase):
                                  (S.PROCESSING, S.READY, self.staff.pk)])
 
     def test_can_step_back_one_step(self):
-        services.change_status(self.staff, self.order, S.PROCESSING)
-        services.change_status(self.staff, self.order, S.RECEIVED)
+        services.change_status(self.staff, self.order, S.PROCESSING, expected_status=S.RECEIVED)
+        services.change_status(self.staff, self.order, S.RECEIVED, expected_status=S.PROCESSING)
         self.order.refresh_from_db()
         self.assertEqual(self.order.status, S.RECEIVED)
 
@@ -127,7 +127,7 @@ class StatusTests(TestCase):
         # Collected is only set by collecting items; cancelled only by cancel_order.
         for target in [S.READY, S.COLLECTED, S.CANCELLED]:
             with self.subTest(target=target), self.assertRaises(ValidationError):
-                services.change_status(self.staff, self.order, target)
+                services.change_status(self.staff, self.order, target, expected_status=S.RECEIVED)
 
     def test_only_owner_can_cancel_and_needs_a_reason(self):
         with self.assertRaises(PermissionDenied):
@@ -140,7 +140,7 @@ class StatusTests(TestCase):
         last = self.order.status_history.last()
         self.assertEqual((last.to_status, last.changed_by, last.note), (S.CANCELLED, self.owner, "Customer changed mind"))
         with self.assertRaises(ValidationError):
-            services.change_status(self.staff, self.order, S.PROCESSING)
+            services.change_status(self.staff, self.order, S.PROCESSING, expected_status=S.CANCELLED)
 
     def test_status_history_is_append_only(self):
         with self.assertRaises(AppendOnlyError):

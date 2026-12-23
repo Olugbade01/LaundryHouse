@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Status conflict — {{ order.order_number }} | {{ block.super }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1 class="h3 mb-0">Status conflict — {{ order.order_number }}</h1>
+</div>
+
+<div class="row g-3 justify-content-center">
+  <div class="col-12 col-md-8 col-lg-6">
+    <div class="alert alert-warning">
+      <strong>The order status changed while you were on the page.</strong>
+      Someone else updated it before you submitted your change.
+    </div>
+
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="h6 text-muted mb-3">Conflict details</h2>
+      <dl class="row mb-0 small">
+        <dt class="col-sm-5">You tried to set</dt>
+        <dd class="col-sm-7"><strong>{{ to_status_label }}</strong></dd>
+
+        <dt class="col-sm-5">Current status</dt>
+        <dd class="col-sm-7"><strong>{{ order.get_status_display }}</strong></dd>
+
+        <dt class="col-sm-5">Changed by</dt>
+        <dd class="col-sm-7">
+          {{ conflict.changed_by_name }}
+          ({% if conflict.changed_by_role == "owner" %}Owner
+           {% elif conflict.changed_by_role == "staff" %}Staff
+           {% elif conflict.changed_by_role == "customer" %}Customer
+           {% elif conflict.changed_by_role == "system" %}System
+           {% else %}Unknown{% endif %})
+        </dd>
+
+        <dt class="col-sm-5">Changed at</dt>
+        <dd class="col-sm-7">
+          {% if changed_at %}{{ changed_at|date:"j M Y, H:i" }}{% else %}Unknown{% endif %}
+        </dd>
+      </dl>
+    </div></div>
+
+    <div class="card"><div class="card-body">
+      <h2 class="h6 text-muted mb-3">Confirm your change</h2>
+      <p class="small text-muted">
+        You can confirm you still want to change the status to
+        <strong>{{ to_status_label }}</strong> from its current value of
+        <strong>{{ order.get_status_display }}</strong>.
+        {% if is_owner %}A backward move requires a reason.{% endif %}
+      </p>
+
+      <form method="post" action="{% url 'dashboard:status_conflict' order.order_number %}">
+        {% csrf_token %}
+        {{ form.expected_status }}
+        {{ form.to_status }}
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger small">{{ form.non_field_errors }}</div>
+        {% endif %}
+        <div class="mb-2">
+          <input class="form-control" name="note" value="{{ form.note.value|default:'' }}"
+                 placeholder="Note (optional)" maxlength="300">
+        </div>
+        {% if is_owner %}
+        <div class="mb-3">
+          <textarea class="form-control" name="reason" rows="2" maxlength="300"
+                    placeholder="Reason (required for backward moves)">{{ form.reason.value|default:'' }}</textarea>
+          {% if form.reason.errors %}
+            <div class="text-danger small mt-1">{{ form.reason.errors }}</div>
+          {% endif %}
+        </div>
+        {% endif %}
+        <div class="d-flex gap-2">
+          <button class="btn btn-warning" type="submit">Confirm — set to {{ to_status_label }}</button>
+          <a class="btn btn-outline-secondary" href="{% url 'dashboard:order_detail' order.order_number %}">Cancel</a>
+        </div>
+      </form>
+    </div></div>
+  </div>
+</div>
+{% endblock %}
