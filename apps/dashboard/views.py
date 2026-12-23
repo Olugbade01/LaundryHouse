@@ -14,7 +14,7 @@ from django.views.decorators.http import require_POST
 
 from apps.accounts import linking
 from apps.accounts.models import GuestLinkRequest
-from apps.accounts.roles import owner_required, staff_required
+from apps.accounts.roles import is_owner, owner_required, staff_required
 from apps.catalog import services as catalog
 from apps.catalog.models import ItemType, Price, Service, ShopSettings
 from apps.finance import services as finance
@@ -140,6 +140,7 @@ def order_detail(request, number):
     can_edit_items = orders.can_edit_items(request.user, order)
     return render(request, "dashboard/order_detail.html", {
         "order": order,
+        "is_owner": is_owner(request.user),
         "items": items,
         "items_remaining": sum(i.remaining for i in items),
         "collections": order.collections.select_related("handed_over_by", "approval__approved_by")

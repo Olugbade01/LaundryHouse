@@ -4,22 +4,22 @@
   <div class="alert alert-danger small mb-0">This order was cancelled and nothing further will happen on it.</div>
 {% else %}
 <ol class="stepper mb-0">
-  <li class="{% if order.status != 'received' %}done{% else %}current{% endif %}">
+  <li class="{% if order.status == 'received' %}current{% else %}done{% endif %}">
     <span class="dot" aria-hidden="true"></span>
     <span class="t-label">Received</span>
     <span class="t-time">{% for h in history %}{% if h.to_status == "received" %}{{ h.changed_at|date:"j M Y, H:i" }}{% endif %}{% endfor %}</span>
   </li>
-  <li class="{% if order.status == 'processing' %}current{% elif order.status == 'ready' or order.status == 'collected' %}done{% endif %}">
+  <li class="{% if order.status == 'processing' %}current{% elif order.status == 'ready' or order.status == 'collected' %}done{% else %}future{% endif %}">
     <span class="dot" aria-hidden="true"></span>
     <span class="t-label">Processing</span>
     <span class="t-time">{% for h in history %}{% if h.to_status == "processing" %}{{ h.changed_at|date:"j M Y, H:i" }}{% endif %}{% endfor %}</span>
   </li>
-  <li class="{% if order.status == 'ready' %}current{% elif order.status == 'collected' %}done{% endif %}">
+  <li class="{% if order.status == 'ready' %}current{% elif order.status == 'collected' %}done{% else %}future{% endif %}">
     <span class="dot" aria-hidden="true"></span>
     <span class="t-label">Ready for collection</span>
     <span class="t-time">{% for h in history %}{% if h.to_status == "ready" %}{{ h.changed_at|date:"j M Y, H:i" }}{% endif %}{% endfor %}</span>
   </li>
-  <li class="{% if order.status == 'collected' %}current{% endif %}">
+  <li class="{% if order.status == 'collected' %}done{% else %}future{% endif %}">
     <span class="dot" aria-hidden="true"></span>
     <span class="t-label">Collected</span>
     <span class="t-time">{% for h in history %}{% if h.to_status == "collected" %}{{ h.changed_at|date:"j M Y, H:i" }}{% endif %}{% endfor %}</span>

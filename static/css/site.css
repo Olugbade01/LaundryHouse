@@ -575,22 +575,24 @@ a.card:hover, .card-hover:hover { transform: translateY(-3px); box-shadow: var(-
 
 /* ---------- Status stepper (one order) ---------- */
 .stepper { list-style: none; margin: 0; padding: 0; }
-.stepper li { position: relative; padding: 0 0 1.1rem 2rem; }
+.stepper li { position: relative; padding: 0 0 1.4rem 2rem; min-height: 2.2rem; }
 .stepper li:last-child { padding-bottom: 0; }
 .stepper li::before {
-  content: ""; position: absolute; left: .55rem; top: 1.5rem; bottom: .1rem;
+  content: ""; position: absolute; left: .55rem; top: 1.3rem; bottom: 0;
   width: 2px; background: var(--lh-line);
 }
 .stepper li:last-child::before { display: none; }
 .stepper .dot {
-  position: absolute; left: 0; top: .15rem; width: 1.15rem; height: 1.15rem;
+  position: absolute; left: 0; top: .05rem; width: 1.15rem; height: 1.15rem;
   border-radius: 50%; background: #fff; border: 3px solid var(--lh-line);
 }
 .stepper li.done .dot { background: var(--lh-orange); border-color: var(--lh-orange); }
 .stepper li.current .dot { border-color: var(--lh-orange); box-shadow: 0 0 0 4px var(--lh-orange-soft); }
+.stepper li.future .dot { background: #fff; border-color: var(--lh-line); }
+.stepper li.future .t-label { color: var(--lh-muted); }
 .stepper .t-label { display: block; font-weight: 650; font-size: .92rem; line-height: 1.3; }
 .stepper li:not(.done):not(.current) .t-label { color: var(--lh-muted); }
-.stepper .t-time { display: block; font-size: .78rem; color: var(--lh-muted); }
+.stepper .t-time { display: block; font-size: .78rem; color: var(--lh-muted); margin-top: .15rem; }
 .stepper li.current .t-label { color: var(--lh-orange-dark); }
 
 /* ---------- Portal order cards ---------- */
