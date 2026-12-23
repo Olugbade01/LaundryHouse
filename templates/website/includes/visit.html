@@ -39,8 +39,7 @@
 <div class="visit-map">
   <img
     src="{% static 'img/map_pics.jpeg' %}"
-    alt="Map showing the location of {{ BUSINESS_NAME }}"
-    style="width:100%;height:380px;object-fit:cover;display:block;">
+    alt="Map showing the location of {{ BUSINESS_NAME }}">
   {% if site.map_url %}
   <a class="visit-map-link" href="{{ site.map_url }}" target="_blank" rel="noopener">
     {% icon "pin" 16 %} Open in Google Maps

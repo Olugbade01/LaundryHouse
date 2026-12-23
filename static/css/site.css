@@ -418,7 +418,8 @@ a.card:hover, .card-hover:hover { transform: translateY(-3px); box-shadow: var(-
 /* Map embed */
 .visit-map { position: relative; border-radius: var(--lh-radius); overflow: hidden; box-shadow: var(--lh-shadow-md); }
 .visit-map iframe { display: block; width: 100%; height: 380px; border: none; }
-@media (min-width: 768px) { .visit-map iframe { height: 460px; } }
+.visit-map img { display: block; width: 100%; height: 380px; object-fit: cover; }
+@media (min-width: 768px) { .visit-map iframe { height: 460px; } .visit-map img { height: 460px; } }
 .visit-map-link {
   position: absolute; bottom: 1rem; right: 1rem;
   background: #fff; color: var(--lh-orange); font-weight: 650; font-size: .88rem;
