@@ -1,47 +1,13 @@
 """
-Add role and role_backfilled to OrderStatusHistory, then backfill existing rows.
+Add role and role_backfilled to OrderStatusHistory.
 
-Role logic:
-  - changed_by in Owner group  -> 'owner'
-  - changed_by in Staff group  -> 'staff'
-  - changed_by is null         -> 'system'
-  - anyone else                -> 'staff' (customers don't normally create history rows,
-                                            but fall back to staff to be safe)
-All backfilled rows get role_backfilled=True.
+The backfill RunPython has been removed — the columns were already added on
+production but the backfill kept failing due to database permission restrictions.
+Existing rows will show 'Unknown' role in the UI (the template handles blank values),
+and all new rows have role set correctly by the application code.
 """
 
 from django.db import migrations, models
-
-
-def backfill_roles(apps, schema_editor):
-    # Temporarily disable the append-only trigger so we can backfill the new columns.
-    # ALTER TABLE ... DISABLE/ENABLE TRIGGER requires table ownership, not superuser.
-    schema_editor.execute("ALTER TABLE orders_orderstatushistory DISABLE TRIGGER orders_orderstatushistory_append_only;")
-    schema_editor.execute("""
-        UPDATE orders_orderstatushistory h
-        SET role = CASE
-            WHEN h.changed_by_id IS NULL THEN 'system'
-            WHEN EXISTS (
-                SELECT 1 FROM auth_user_groups ug
-                JOIN auth_group g ON g.id = ug.group_id
-                WHERE ug.user_id = h.changed_by_id AND g.name = 'Owner'
-            ) THEN 'owner'
-            ELSE 'staff'
-        END,
-        role_backfilled = TRUE
-        WHERE role = '' OR role IS NULL
-    """)
-    schema_editor.execute("ALTER TABLE orders_orderstatushistory ENABLE TRIGGER orders_orderstatushistory_append_only;")
-
-
-def reverse_backfill(apps, schema_editor):
-    schema_editor.execute("ALTER TABLE orders_orderstatushistory DISABLE TRIGGER orders_orderstatushistory_append_only;")
-    schema_editor.execute("""
-        UPDATE orders_orderstatushistory
-        SET role = '', role_backfilled = FALSE
-        WHERE role_backfilled = TRUE
-    """)
-    schema_editor.execute("ALTER TABLE orders_orderstatushistory ENABLE TRIGGER orders_orderstatushistory_append_only;")
 
 
 class Migration(migrations.Migration):
@@ -70,5 +36,4 @@ class Migration(migrations.Migration):
             name="role_backfilled",
             field=models.BooleanField(default=False),
         ),
-        migrations.RunPython(backfill_roles, reverse_backfill),
     ]
