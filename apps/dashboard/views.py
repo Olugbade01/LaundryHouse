@@ -169,6 +169,7 @@ def order_detail(request, number):
                       and order.status != Order.Status.CANCELLED,
         "can_reverse": request.user.has_perm("accounts.reverse_transaction")
                        and order.status != Order.Status.CANCELLED,
+        "disputes": order.disputes.select_related("raised_by"),
     })
 
 

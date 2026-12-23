@@ -17,7 +17,7 @@ from apps.core.numbers import ORDER, format_order_number, next_number
 from apps.core.phones import normalize_phone
 from apps.finance.queries import has_any_payment, net_paid
 from apps.notifications.models import Notification
-from apps.notifications.services import notify
+from apps.notifications.services import notify, notify_staff
 
 from .models import Collection, CollectionApproval, CollectionLine, Order, OrderItem, OrderStatusHistory
 
@@ -322,6 +322,7 @@ def change_status(user, order, to_status, *, expected_status, note="", reason=""
            request=request)
     if to_status == S.READY:
         notify(Notification.Kind.READY, order)
+    notify_staff(Notification.Kind.STATUS_CHANGE, order, to_status=S(to_status).label)
     return order
 
 
@@ -518,6 +519,7 @@ def collect_items(user, order, *, quantities, collected_by_name, note="", reques
         _set_status(order, S.COLLECTED, user, "Automatically closed after final hand-over.")
         record("order.close", actor=user, obj=order,
                details={"from": from_status, "note": "auto"}, request=request)
+        notify(Notification.Kind.COLLECTED, order)
 
     return collection
 
@@ -558,6 +560,7 @@ def close_order(user, order, note="", request=None):
     _set_status(order, S.COLLECTED, user, (note or "").strip() or "Closed by the owner")
     record("order.close", actor=user, obj=order, details={"from": from_status, "note": (note or "").strip()},
            request=request)
+    notify(Notification.Kind.COLLECTED, order)
     return order
 
 

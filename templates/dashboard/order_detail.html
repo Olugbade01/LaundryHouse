@@ -251,9 +251,22 @@
       </ul>
     </div></div>
 
+    {% if disputes %}
     <div class="card mt-3"><div class="card-body">
-      <h2 class="h6 text-muted">Messages to the customer</h2>
+      <h2 class="h6 text-muted text-danger">Customer disputes</h2>
       <ul class="list-unstyled mb-0 small">
+        {% for d in disputes %}
+          <li class="mb-3 border-start border-danger ps-3">
+            <div class="text-muted">{{ d.raised_at|date:"j M Y, H:i" }} by {{ d.raised_by.full_name }}</div>
+            <div>{{ d.message }}</div>
+          </li>
+        {% endfor %}
+      </ul>
+    </div></div>
+    {% endif %}
+
+    <div class="card mt-3"><div class="card-body">
+      <h2 class="h6 text-muted">Messages to the customer</h2>      <ul class="list-unstyled mb-0 small">
         {% for n in notifications %}
           <li class="mb-1">{{ n.created_at|date:"j M Y, H:i" }}: <strong>{{ n.get_kind_display }}</strong>
             {% if n.email_to %}· email {% if n.emailed_at %}sent to {{ n.email_to }}{% elif n.email_error %}<span class="text-danger">failed ({{ n.email_error }})</span>{% else %}waiting{% endif %}{% else %}· no email address{% endif %}

@@ -16,6 +16,9 @@ class Notification(models.Model):
         CANCELLED = "cancelled", "Order cancelled"
         REFUND = "refund", "Refund issued"
         ONLINE_ORDER = "online_order", "New online order (staff alert)"
+        STATUS_CHANGE = "status_change", "Order status updated (staff alert)"
+        COLLECTED = "collected_alert", "Order delivered/collected"
+        DISPUTE = "dispute", "Customer dispute raised (staff alert)"
 
     # Empty for guest orders: there is no account to show it in, only the email.
     user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,

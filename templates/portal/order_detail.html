@@ -35,4 +35,29 @@
     {% endfor %}
   </ul>
 </div>
+
+{% if order.status == "collected" %}
+<div class="card mb-3">
+  <div class="card-header">Report a problem</div>
+  <div class="card-body">
+    {% if disputes %}
+      <p class="small text-muted mb-3">Your previous disputes on this order:</p>
+      <ul class="list-unstyled mb-3">
+        {% for d in disputes %}
+          <li class="mb-2 small border-start border-warning ps-3">
+            <div class="text-muted">{{ d.raised_at|date:"j M Y, H:i" }}</div>
+            <div>{{ d.message }}</div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+    <p class="small text-muted mb-2">Something wrong with your laundry? Let us know and we'll follow up.</p>
+    <form method="post" action="{% url 'portal:raise_dispute' order.order_number %}">
+      {% csrf_token %}
+      {{ dispute_form.message|with_class:"form-control mb-2" }}
+      <button class="btn btn-outline-danger" type="submit">Submit dispute</button>
+    </form>
+  </div>
+</div>
+{% endif %}
 {% endblock %}

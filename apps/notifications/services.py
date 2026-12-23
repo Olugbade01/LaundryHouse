@@ -31,7 +31,7 @@ K = Notification.Kind
 log = logging.getLogger(__name__)
 
 
-def _message(kind, order, receipt=None):
+def _message(kind, order, receipt=None, to_status=None, dispute=None):
     money = order_money(order)
     number = order.order_number
     owed = money["balance"]
@@ -56,6 +56,14 @@ def _message(kind, order, receipt=None):
         return (f"New online order {number} from {order.customer_name} ({order.customer_phone}). "
                 f"Channel: {channel}."
                 + (f" Address: {order.delivery_address}. Call to agree the pickup fee." if order.delivery_address else ""))
+    if kind == K.STATUS_CHANGE:
+        label = to_status or order.get_status_display()
+        return f"Order {number} status changed to {label} by {order.customer_name}."
+    if kind == K.COLLECTED:
+        return f"Your order {number} has been delivered/collected. Thank you for choosing us!"
+    if kind == K.DISPUTE:
+        msg = dispute.message[:80] + ("…" if len(dispute.message) > 80 else "")
+        return f'Customer dispute on order {number} from {order.customer_name}: "{msg}"'
     raise ValueError(f"Unknown notification kind: {kind}")
 
 
@@ -79,6 +87,28 @@ def notify(kind, order, receipt=None):
     if note.email_to:
         transaction.on_commit(lambda: send_email(note.pk))
     return note
+
+
+def notify_staff(kind, order, *, to_status=None, dispute=None):
+    """
+    Create one Notification row per active staff/owner user for a staff-only alert.
+    Used for status changes and disputes. Returns the list of created notifications.
+    """
+    from apps.accounts.models import User
+    from apps.accounts.roles import OWNER, STAFF
+
+    staff_users = User.objects.filter(
+        groups__name__in=[OWNER, STAFF], is_active=True
+    ).distinct()
+
+    message = _message(kind, order, to_status=to_status, dispute=dispute)
+    notes = []
+    for staff in staff_users:
+        note = Notification.objects.create(
+            user=staff, order=order, kind=kind, message=message, email_to="",
+        )
+        notes.append(note)
+    return notes
 
 
 def _notify_staff_online_order(order):

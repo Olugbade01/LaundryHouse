@@ -277,3 +277,21 @@ class CollectionLine(AppendOnlyModel):
 
     def __str__(self):
         return f"{self.quantity} x {self.order_item.name}"
+
+
+class Dispute(AppendOnlyModel):
+    """
+    A problem reported by the customer on a completed order.
+    Append-only: disputes are never edited or deleted, only added.
+    Visible to the customer who raised it and to all staff/owners.
+    """
+    order = models.ForeignKey(Order, on_delete=models.PROTECT, related_name="disputes")
+    raised_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    message = models.TextField(max_length=1000)
+    raised_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["raised_at", "id"]
+
+    def __str__(self):
+        return f"{self.order}: dispute by {self.raised_by}"

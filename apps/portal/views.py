@@ -22,7 +22,7 @@ from apps.finance.models import Receipt
 from apps.finance.services import receipt_amount
 from apps.notifications import services as notifications
 from apps.orders import services as order_services
-from apps.orders.models import Order
+from apps.orders.models import Dispute, Order
 
 from . import forms
 
@@ -91,7 +91,32 @@ def order_detail(request, number):
     order = get_object_or_404(Order.objects.for_customer(request.user).with_balance(), order_number=number)
     context = _order_page_context(order)
     context["transactions"] = order.transactions.select_related("receipt", "reverses")
+    context["disputes"] = order.disputes.select_related("raised_by") if order.status == Order.Status.COLLECTED else []
+    context["dispute_form"] = forms.DisputeForm() if order.status == Order.Status.COLLECTED else None
     return render(request, "portal/order_detail.html", context)
+
+
+@login_required
+@require_POST
+def raise_dispute(request, number):
+    order = get_object_or_404(Order.objects.for_customer(request.user), order_number=number)
+    if order.status != Order.Status.COLLECTED:
+        messages.error(request, "Disputes can only be raised on completed orders.")
+        return redirect("portal:order_detail", number=number)
+    form = forms.DisputeForm(request.POST)
+    if form.is_valid():
+        from apps.notifications.models import Notification
+        from apps.notifications.services import notify_staff
+        dispute = Dispute.objects.create(
+            order=order,
+            raised_by=request.user,
+            message=form.cleaned_data["message"],
+        )
+        notify_staff(Notification.Kind.DISPUTE, order, dispute=dispute)
+        messages.success(request, "Your dispute has been submitted. We'll be in touch.")
+    else:
+        messages.error(request, "Please describe the problem before submitting.")
+    return redirect("portal:order_detail", number=number)
 
 
 @login_required

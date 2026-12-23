@@ -688,6 +688,17 @@ a.card:hover, .card-hover:hover { transform: translateY(-3px); box-shadow: var(-
   }
 }
 
+/* ---------- Notification toasts ---------- */
+.lh-toast-wrap { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom) + .75rem); }
+@media (min-width: 768px) { .lh-toast-wrap { padding-bottom: 1rem; } }
+.lh-toast { min-width: 280px; max-width: 340px; border-radius: var(--lh-radius); box-shadow: var(--lh-shadow-lg); }
+.lh-toast-staff   { background: var(--lh-ink); color: #fff; }
+.lh-toast-customer { background: var(--lh-orange); color: #fff; }
+.lh-toast-label { font-size: .72rem; font-weight: 750; text-transform: uppercase; letter-spacing: .06em; opacity: .8; margin-bottom: .2rem; display: flex; align-items: center; gap: .3rem; }
+.lh-toast-msg   { font-size: .88rem; line-height: 1.45; margin-bottom: .4rem; }
+.lh-toast-link  { font-size: .82rem; font-weight: 650; color: #fff; text-decoration: underline; }
+.lh-toast-link:hover { color: #ffe3d1; }
+
 /* Print */
 @media print {
   body { background: #fff; padding: 0 !important; }

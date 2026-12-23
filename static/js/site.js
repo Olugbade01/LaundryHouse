@@ -76,7 +76,18 @@ document.querySelectorAll("video[data-bg]").forEach(function (video) {
 }());
 
 // ---------------------------------------------------------------------------
-// Services & Pricing tab switcher
+// Notification toast — show once per notification ID, auto-dismiss after delay.
+// ---------------------------------------------------------------------------
+(function () {
+  var el = document.getElementById("lh-toast");
+  if (!el) return;
+  var toastId = el.dataset.toastId;
+  var seenKey = "lh_toast_seen_" + toastId;
+  if (toastId && localStorage.getItem(seenKey)) return;
+  var toast = new bootstrap.Toast(el);
+  toast.show();
+  if (toastId) localStorage.setItem(seenKey, "1");
+}());
 // Progressive enhancement: tabs are real <a href> links that work without JS.
 // When JS is available, clicking a tab fetches only the content panel (XHR),
 // swaps it in, and updates the URL and browser title without a full page load.

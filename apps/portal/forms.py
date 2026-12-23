@@ -105,6 +105,14 @@ class OrderItemForm(forms.Form):
 OrderItemFormSet = forms.formset_factory(OrderItemForm, extra=1, min_num=1, validate_min=True)
 
 
+class DisputeForm(forms.Form):
+    message = forms.CharField(
+        max_length=1000,
+        label="Describe the problem",
+        widget=forms.Textarea(attrs={"rows": 4, "placeholder": "Tell us what went wrong with your order…"}),
+    )
+
+
 class PlaceOrderForm(forms.Form):
     delivery_type = forms.ChoiceField(
         choices=DELIVERY_CHOICES,
