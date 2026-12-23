@@ -14,10 +14,9 @@ from django.db import migrations, models
 
 
 def backfill_roles(apps, schema_editor):
-    # Use raw SQL to bypass AppendOnlyQuerySet and the PostgreSQL append-only trigger.
-    # session_replication_role = replica disables triggers for this session only;
-    # it is reset to DEFAULT immediately after, before the transaction commits.
-    schema_editor.execute("SET session_replication_role = replica;")
+    # Temporarily disable the append-only trigger so we can backfill the new columns.
+    # ALTER TABLE ... DISABLE/ENABLE TRIGGER requires table ownership, not superuser.
+    schema_editor.execute("ALTER TABLE orders_orderstatushistory DISABLE TRIGGER orders_orderstatushistory_append_only;")
     schema_editor.execute("""
         UPDATE orders_orderstatushistory h
         SET role = CASE
@@ -32,17 +31,17 @@ def backfill_roles(apps, schema_editor):
         role_backfilled = TRUE
         WHERE role = '' OR role IS NULL
     """)
-    schema_editor.execute("SET session_replication_role = DEFAULT;")
+    schema_editor.execute("ALTER TABLE orders_orderstatushistory ENABLE TRIGGER orders_orderstatushistory_append_only;")
 
 
 def reverse_backfill(apps, schema_editor):
-    schema_editor.execute("SET session_replication_role = replica;")
+    schema_editor.execute("ALTER TABLE orders_orderstatushistory DISABLE TRIGGER orders_orderstatushistory_append_only;")
     schema_editor.execute("""
         UPDATE orders_orderstatushistory
         SET role = '', role_backfilled = FALSE
         WHERE role_backfilled = TRUE
     """)
-    schema_editor.execute("SET session_replication_role = DEFAULT;")
+    schema_editor.execute("ALTER TABLE orders_orderstatushistory ENABLE TRIGGER orders_orderstatushistory_append_only;")
 
 
 class Migration(migrations.Migration):
