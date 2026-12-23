@@ -172,48 +172,26 @@
   <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
   <script src="{% static 'js/site.js' %}"></script>
 
-  {% if user.is_authenticated %}
-  {% if unread_staff_notifications or unread_notifications %}
-  {% with is_staff_toast=unread_staff_notifications %}
-  {% if is_staff_toast %}
-    {% with latest=request.user.notifications.filter(read_at__isnull=True).exclude(kind="online_order").select_related("order").first %}
-    {% if latest %}
-    <div class="toast-container position-fixed bottom-0 end-0 p-3 lh-toast-wrap d-print-none" style="z-index:1100">
-      <div id="lh-toast" class="toast align-items-center border-0 lh-toast lh-toast-staff"
-           role="alert" aria-live="assertive" aria-atomic="true" data-bs-delay="7000" data-toast-id="{{ latest.pk }}">
-        <div class="d-flex">
-          <div class="toast-body">
-            <div class="lh-toast-label">{% icon "bell" 14 %} New alert</div>
-            <div class="lh-toast-msg">{{ latest.message|truncatechars:100 }}</div>
-            <a class="lh-toast-link" href="{% url 'dashboard:order_detail' latest.order.order_number %}">View order {{ latest.order.order_number }}</a>
-          </div>
-          <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+  {% if user.is_authenticated and toast_notification %}
+  <div class="toast-container position-fixed bottom-0 end-0 p-3 lh-toast-wrap d-print-none" style="z-index:1100">
+    <div id="lh-toast"
+         class="toast align-items-center border-0 lh-toast {% if is_shop_staff %}lh-toast-staff{% else %}lh-toast-customer{% endif %}"
+         role="alert" aria-live="assertive" aria-atomic="true"
+         data-bs-delay="7000" data-toast-id="{{ toast_notification.pk }}">
+      <div class="d-flex">
+        <div class="toast-body">
+          <div class="lh-toast-label">{% icon "bell" 14 %} {% if is_shop_staff %}New alert{% else %}Update on your order{% endif %}</div>
+          <div class="lh-toast-msg">{{ toast_notification.message|truncatechars:100 }}</div>
+          {% if is_shop_staff %}
+            <a class="lh-toast-link" href="{% url 'dashboard:order_detail' toast_notification.order.order_number %}">View order {{ toast_notification.order.order_number }}</a>
+          {% else %}
+            <a class="lh-toast-link" href="{% url 'portal:order_detail' toast_notification.order.order_number %}">View order {{ toast_notification.order.order_number }}</a>
+          {% endif %}
         </div>
+        <button type="button" class="btn-close {% if is_shop_staff %}btn-close-white{% endif %} me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
       </div>
     </div>
-    {% endif %}
-    {% endwith %}
-  {% else %}
-    {% with latest=request.user.notifications.filter(read_at__isnull=True).exclude(kind="online_order").select_related("order").first %}
-    {% if latest %}
-    <div class="toast-container position-fixed bottom-0 end-0 p-3 lh-toast-wrap d-print-none" style="z-index:1100">
-      <div id="lh-toast" class="toast align-items-center border-0 lh-toast lh-toast-customer"
-           role="alert" aria-live="assertive" aria-atomic="true" data-bs-delay="7000" data-toast-id="{{ latest.pk }}">
-        <div class="d-flex">
-          <div class="toast-body">
-            <div class="lh-toast-label">{% icon "bell" 14 %} Update on your order</div>
-            <div class="lh-toast-msg">{{ latest.message|truncatechars:100 }}</div>
-            <a class="lh-toast-link" href="{% url 'portal:order_detail' latest.order.order_number %}">View order {{ latest.order.order_number }}</a>
-          </div>
-          <button type="button" class="btn-close me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
-        </div>
-      </div>
-    </div>
-    {% endif %}
-    {% endwith %}
-  {% endif %}
-  {% endwith %}
-  {% endif %}
+  </div>
   {% endif %}
 </body>
 {% endwith %}
