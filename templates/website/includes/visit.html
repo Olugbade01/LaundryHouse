@@ -1,4 +1,4 @@
-{% load core_tags %}{# Address, hours and contact from the owner's website details. Blank fields are skipped. #}
+{% load static core_tags %}{# Address, hours and contact from the owner's website details. Blank fields are skipped. #}
 <div class="row g-3 mb-4">
   {% if site.address %}
   <div class="col-12 col-md-4"><div class="card h-100"><div class="card-body info-tile">
@@ -35,14 +35,12 @@
   {% endif %}
 </div>
 
-{# Embedded map — lazy-loaded when scrolled into view via JS (intersection observer in site.js) #}
+{# Static map image — replaced the embedded iframe to avoid external requests #}
 <div class="visit-map">
-  <iframe
-    data-lazy-src="{{ site.map_embed_url }}"
-    title="Map showing the location of {{ BUSINESS_NAME }}"
-    allowfullscreen
-    referrerpolicy="no-referrer-when-downgrade">
-  </iframe>
+  <img
+    src="{% static 'img/map_pics.jpeg' %}"
+    alt="Map showing the location of {{ BUSINESS_NAME }}"
+    style="width:100%;height:380px;object-fit:cover;display:block;">
   {% if site.map_url %}
   <a class="visit-map-link" href="{{ site.map_url }}" target="_blank" rel="noopener">
     {% icon "pin" 16 %} Open in Google Maps
