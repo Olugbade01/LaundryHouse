@@ -220,6 +220,17 @@
     {% include "website/includes/visit.html" %}
   </div>
 </section>
+{% else %}
+<section class="section-band band-soft">
+  <div class="container">
+    <div class="text-center mb-4">
+      <p class="section-eyebrow">Come and see us</p>
+      <h2 class="mb-1">Visit us</h2>
+      <p class="text-muted">Find us in the shop, or get in touch online.</p>
+    </div>
+    {% include "website/includes/visit.html" %}
+  </div>
+</section>
 {% endif %}
 
 {# ------------------------------------------------------------------ CTA BAND #}
