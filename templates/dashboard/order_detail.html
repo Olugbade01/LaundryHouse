@@ -41,6 +41,9 @@
       <h2 class="h6 text-muted">Close order</h2>
       {% if close_problems %}
         <p class="small mb-0">Can be closed when: {{ close_problems|join:" " }}</p>
+        {% if is_owner and items_remaining %}
+          <a class="btn btn-success mt-2" href="{% url 'dashboard:collect' order.order_number %}">Hand over items</a>
+        {% endif %}
       {% elif can_close %}
         <p class="small">Everything is handed over and paid. Closing marks it Delivered/Collected, and nothing on it can be changed afterwards.</p>
         <form method="post" action="{% url 'dashboard:order_close' order.order_number %}" class="d-flex flex-wrap gap-2">{% csrf_token %}

@@ -470,7 +470,8 @@ def collect_items(user, order, *, quantities, collected_by_name, note="", reques
     """
     Record a hand-over. `quantities` maps order item id -> how many are taken now.
     Refused while money is owed, unless the owner has approved this hand-over.
-    Collecting the last item does NOT close the order: the owner does that with close_order().
+    If this hand-over clears all remaining items and nothing is owed, the order is
+    automatically marked Delivered/Collected and locked.
     """
     _require_staff(user)
     order = _lock(order)
@@ -509,6 +510,15 @@ def collect_items(user, order, *, quantities, collected_by_name, note="", reques
     record("order.collect", actor=user, obj=order,
            details={"collection": collection.pk, "lines": {str(i.pk): q for i, q in lines},
                     "with_approval": approval.pk if approval else None}, request=request)
+
+    # Auto-close if this hand-over cleared the last items and nothing is owed.
+    remaining = sum(i.remaining for i in order.items.with_collected())
+    if remaining == 0 and _balance(order) == 0:
+        from_status = order.status
+        _set_status(order, S.COLLECTED, user, "Automatically closed after final hand-over.")
+        record("order.close", actor=user, obj=order,
+               details={"from": from_status, "note": "auto"}, request=request)
+
     return collection
 
 
