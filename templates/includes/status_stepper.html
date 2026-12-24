@@ -1,5 +1,4 @@
-{% load core_tags %}{# Vertical status timeline for one order, customer and staff views alike.
-   Expects: order.status, history (list of status-history rows with to_status and changed_at). #}
+{% load core_tags %}
 {% if order.status == "cancelled" %}
   <div class="alert alert-danger small mb-0">This order was cancelled and nothing further will happen on it.</div>
 {% else %}
