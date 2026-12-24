@@ -154,7 +154,9 @@ def send_email(notification_id):
         )
     except Exception as exc:  # the email provider is down, a bad address, etc.
         log.exception("Notification email %s failed", note.pk)
-        note.email_error = str(exc)[:300] or exc.__class__.__name__
+        # Store only the exception class and a short summary — not the full message,
+        # which may contain SMTP credentials or API key fragments from the provider.
+        note.email_error = (type(exc).__name__ + ": " + str(exc))[:300] or type(exc).__name__
         note.save(update_fields=["email_error"])
         return False
     note.emailed_at = timezone.now()

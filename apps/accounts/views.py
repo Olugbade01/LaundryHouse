@@ -59,6 +59,8 @@ class LoginView(auth_views.LoginView):
             except ValidationError as exc:
                 form.add_error(None, " ".join(exc.messages))
                 return self.form_invalid(form)
+            # Rotate the session key so the pre-OTP session cannot be replayed.
+            self.request.session.cycle_key()
             self.request.session[PENDING_OTP_KEY] = user.pk
             self.request.session["pending_otp_wa_link"] = wa_link
             # Preserve the original ?next= so the OTP view can honour it after login.

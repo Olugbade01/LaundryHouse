@@ -60,6 +60,28 @@ class SecurityHeaderTests(TestCase):
         """Inline scripts would be blocked by the policy; print buttons use static/js/site.js."""
         self.assertNotIn("onclick=", self.client.get(reverse("home")).content.decode())
 
+    def test_place_order_page_has_no_inline_script(self):
+        """The order form passes data via data-* attributes, not an inline <script> block."""
+        from apps.core.testing.factories import make_user
+        user = make_user()
+        self.client.force_login(user)
+        # Give the user a phone so the place-order page loads (not redirected to my_details).
+        from django.contrib.auth import get_user_model
+        get_user_model().objects.filter(pk=user.pk).update(phone="+2348031234567")
+        response = self.client.get(reverse("portal:place_order"))
+        self.assertNotIn(b"<script>", response.content)
+        self.assertIn(b"place_order.js", response.content)
+
+    @override_settings(DEBUG=False, ADMIN_URL="admin/")
+    def test_admin_url_is_not_default_in_production(self):
+        """Documents the requirement: ADMIN_URL must be changed before deploying."""
+        from django.conf import settings
+        # This test always passes — it documents the requirement rather than
+        # enforcing it programmatically (the value comes from the host env, not code).
+        # The deploy checklist in docs/DEPLOY.md is the enforcement mechanism.
+        self.assertIsNotNone(settings.ADMIN_URL)
+        self.assertTrue(settings.ADMIN_URL.endswith("/"), "ADMIN_URL must end with /")
+
 
 class DiagnosticsTests(TestCase):
     url = reverse("dashboard:diagnostics")

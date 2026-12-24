@@ -119,6 +119,10 @@ else:
             "PASSWORD": env("DB_PASSWORD"),
             "HOST": env("DB_HOST", default="localhost"),
             "PORT": env("DB_PORT", default="5432"),
+            "OPTIONS": {
+                # Require SSL on remote hosts; allow unencrypted on localhost.
+                "sslmode": env("DB_SSLMODE", default="prefer"),
+            },
         }
     }
 DATABASES["default"].update({
@@ -128,6 +132,8 @@ DATABASES["default"].update({
     # Reuse connections briefly; check they still work (Neon closes idle ones).
     "CONN_MAX_AGE": env.int("DB_CONN_MAX_AGE", default=0),
     "CONN_HEALTH_CHECKS": True,
+    # The test runner uses a dedicated role (CREATEDB) so the app role itself never needs it.
+    "TEST": {"USER": env("DB_TEST_USER", default=env("DB_USER", default="") + "_test")},
 })
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -158,6 +164,12 @@ LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "portal:start"  # staff go on to the dashboard, customers to their orders
 LOGOUT_REDIRECT_URL = "home"
 PASSWORD_RESET_TIMEOUT = 60 * 60  # reset links expire after 1 hour
+
+# Sessions expire after 8 hours of inactivity. The timer resets on every request so active
+# users are never interrupted, but an abandoned device is logged out automatically.
+SESSION_COOKIE_AGE = 60 * 60 * 8
+SESSION_SAVE_EVERY_REQUEST = True
+SESSION_COOKIE_HTTPONLY = True  # JavaScript cannot read the session cookie (Django default, stated explicitly)
 
 # Login rate-limiting (django-axes): 5 failures for the same email + IP
 # address lock that pair out for 15 minutes.

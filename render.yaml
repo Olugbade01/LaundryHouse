@@ -21,7 +21,10 @@ services:
       - key: BEHIND_HTTPS_PROXY
         value: "True"
       - key: CLIENT_IP_HEADER
-        value: ""              # set after checking /staff/diagnostics/ (docs/DEPLOY.md step 7)
+        value: ""              # REQUIRED after first deploy: check /staff/diagnostics/, note the header
+                               # name shown there (e.g. HTTP_X_FORWARDED_FOR or HTTP_CF_CONNECTING_IP),
+                               # set it here and redeploy. Without it, rate limiting and login lockouts
+                               # count all visitors as the same address and become ineffective.
       - key: DB_CONN_MAX_AGE
         value: "60"
       - key: DATABASE_URL

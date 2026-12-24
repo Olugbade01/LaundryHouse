@@ -111,7 +111,8 @@ class SafetyTests(TestCase):
         self.assertTrue(receipt.pk)
         note = Notification.objects.get(kind=K.PAYMENT)
         self.assertIsNone(note.emailed_at)
-        self.assertEqual(note.email_error, "mail server down")
+        self.assertIn("mail server down", note.email_error)
+        self.assertIn("OSError", note.email_error)
 
 
 class PortalMessagesTests(TestCase):

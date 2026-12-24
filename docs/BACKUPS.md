@@ -7,6 +7,9 @@
   into an empty database and checks that every row, the protections on financial records, and the app's
   migrations came back. It also fails if the newest backup is more than 2 days old.
 - GitHub emails the repository owner when either Action fails. **Treat a failure email as urgent.**
+  Make sure the repository owner's GitHub notification email is monitored — check it isn't going to spam.
+  GitHub also pauses scheduled Actions on public repositories after 60 days without a commit; check the
+  Actions tab periodically or keep the repository private.
 
 ## One-time setup
 

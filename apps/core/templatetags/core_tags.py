@@ -108,7 +108,11 @@ def dict_get(d, key):
 
 @register.filter(is_safe=True)
 def safe_json(value):
-    """{{ value|safe_json }} — serialize a Python value to JSON safe for inline <script> use."""
+    """{{ value|safe_json }} — serialize a Python value to JSON safe for inline use via data-* attributes.
+
+    IMPORTANT: use this only on server-controlled data (query results, PKs, settings).
+    Never pass user-supplied strings through this filter — use Django's template escaping for those.
+    """
     import json
     from django.utils.html import mark_safe
 

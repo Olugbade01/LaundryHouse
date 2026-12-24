@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load core_tags %}
+{% extends "base.html" %}{% load static core_tags %}
 {% block title %}Place an order | {{ block.super }}{% endblock %}
 
 {% block content %}
@@ -163,125 +163,8 @@
   </div>
 </form>
 
-{# Available pairs as JSON for the service filter. #}
-<script>
-(function () {
-  var available = {{ available_map|safe_json }};
-  var services = Array.from(document.querySelectorAll(".service-select option:not([value=''])"))
-                      .map(function (o) { return {pk: o.value, label: o.textContent.trim()}; });
-  // Unique list built once from the first form's dropdown.
-  var allServices = Array.from(
-    new Map(
-      Array.from(document.querySelectorAll(".service-select option:not([value=''])"))
-           .map(function (o) { return [o.value, o.textContent.trim()]; })
-    )
-  );
-
-  function filterServices(row) {
-    var itPk = row.querySelector(".item-type-select").value;
-    var svcSel = row.querySelector(".service-select");
-    var current = svcSel.value;
-    var allowed = itPk ? (available[itPk] || []).map(String) : null;
-    Array.from(svcSel.options).forEach(function (o) {
-      if (!o.value) return;
-      o.hidden = allowed !== null && allowed.indexOf(o.value) === -1;
-    });
-    // Keep selection only if still valid.
-    if (current && allowed !== null && allowed.indexOf(current) === -1) {
-      svcSel.value = "";
-    }
-  }
-
-  function attachRowHandlers(row) {
-    row.querySelector(".item-type-select").addEventListener("change", function () {
-      filterServices(row);
-    });
-    var removeBtn = row.querySelector(".remove-row");
-    if (removeBtn) {
-      removeBtn.addEventListener("click", function () {
-        row.remove();
-        updateRemoveButtons();
-        renumberRows();
-      });
-    }
-    filterServices(row);
-  }
-
-  function updateRemoveButtons() {
-    var rows = document.querySelectorAll(".item-row");
-    rows.forEach(function (r) {
-      var btn = r.querySelector(".remove-row");
-      if (rows.length === 1) {
-        if (btn) btn.style.display = "none";
-      } else {
-        if (!btn) {
-          btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "btn btn-sm btn-outline-danger remove-row position-absolute top-0 end-0 m-2";
-          btn.textContent = "Remove";
-          btn.addEventListener("click", function () {
-            r.remove();
-            updateRemoveButtons();
-            renumberRows();
-          });
-          r.appendChild(btn);
-        } else {
-          btn.style.display = "";
-        }
-      }
-    });
-  }
-
-  function renumberRows() {
-    document.querySelectorAll(".item-row").forEach(function (row, i) {
-      row.querySelectorAll("[name]").forEach(function (el) {
-        el.name = el.name.replace(/items-\d+-/, "items-" + i + "-");
-        el.id   = el.id.replace(/items-\d+-/, "items-" + i + "-");
-      });
-    });
-    document.getElementById("id_items-TOTAL_FORMS").value =
-      document.querySelectorAll(".item-row").length;
-  }
-
-  // Wire up existing rows.
-  document.querySelectorAll(".item-row").forEach(attachRowHandlers);
-  updateRemoveButtons();
-
-  // "Add another item" clones the first row.
-  document.getElementById("add-item-row").addEventListener("click", function () {
-    var rows = document.querySelectorAll(".item-row");
-    var last = rows[rows.length - 1];
-    var clone = last.cloneNode(true);
-    // Clear values in clone.
-    clone.querySelectorAll("input[type=text], input[type=number], textarea").forEach(function (el) {
-      el.value = el.type === "number" ? "1" : "";
-    });
-    clone.querySelectorAll("select").forEach(function (el) { el.value = ""; });
-    clone.querySelectorAll(".alert").forEach(function (el) { el.remove(); });
-    clone.querySelectorAll(".is-invalid").forEach(function (el) { el.classList.remove("is-invalid"); });
-    document.getElementById("item-rows").appendChild(clone);
-    renumberRows();
-    attachRowHandlers(clone);
-    updateRemoveButtons();
-    clone.querySelector(".item-type-select").focus();
-  });
-
-  // Show / hide address field based on delivery type.
-  function toggleAddress() {
-    var pickup = document.querySelector("input[name='delivery_type'][value='pickup']");
-    var section = document.getElementById("address-section");
-    if (!pickup || !section) return;
-    section.style.display = pickup.checked ? "" : "none";
-  }
-  document.querySelectorAll("input[name='delivery_type']").forEach(function (r) {
-    r.addEventListener("change", toggleAddress);
-  });
-  toggleAddress();
-
-  // If there was a POST error and pickup was selected, keep address visible.
-  {% if form.delivery_type.value == "pickup" %}
-  document.getElementById("address-section").style.display = "";
-  {% endif %}
-})();
-</script>
+<div id="place-order-data"
+     data-available="{{ available_map|safe_json }}"
+     hidden></div>
+<script src="{% static 'js/place_order.js' %}"></script>
 {% endblock %}
