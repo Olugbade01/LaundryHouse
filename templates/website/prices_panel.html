@@ -1,8 +1,4 @@
 {% load static core_tags %}
-{#
-  Swappable content panel.
-  Returned as a full fragment for XHR tab switches; also included inline on full page loads.
-#}
 <div class="sv-panel-inner"
      data-page-title="{{ selected.name }} | Services &amp; Pricing | Adewumi LaundryHouse"
      data-meta-description="{{ content.intro|default:selected.name }} at Adewumi LaundryHouse.">
