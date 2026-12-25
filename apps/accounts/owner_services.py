@@ -66,6 +66,17 @@ def create_staff(actor, *, full_name, email, phone="", request=None):
     record("account.staff_created", actor=actor, obj=staff,
            details={"email": email, "full_name": staff.full_name}, request=request)
 
+    from apps.audit.alerts import alert_owner
+    alert_owner(
+        subject="New staff account created",
+        body=(
+            f"A new staff account was created by {actor.full_name}.\n\n"
+            f"Name: {staff.full_name}\n"
+            f"Email: {staff.email}\n\n"
+            "Review the staff list if this was unexpected."
+        ),
+    )
+
     # Send the password reset / account setup email straight away.
     _send_reset_link(staff, request=request)
     return staff

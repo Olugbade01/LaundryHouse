@@ -124,6 +124,18 @@ def issue_refund(user, order, *, amount, method, reason, request=None):
     record("refund.issue", actor=user, obj=order,
            details={"transaction": txn.pk, "amount": str(amount), "method": method,
                     "reason": reason.strip(), "receipt": slip.receipt_number}, request=request)
+    LARGE_REFUND_THRESHOLD = 10000  # ₦10,000
+    if amount >= LARGE_REFUND_THRESHOLD:
+        from apps.audit.alerts import alert_owner
+        alert_owner(
+            subject=f"Large refund issued — {format_naira(amount)}",
+            body=(
+                f"A refund of {format_naira(amount)} was issued by {user.full_name}.\n\n"
+                f"Order: {order.order_number}\n"
+                f"Reason: {reason.strip()}\n\n"
+                "Review the transaction if this was unexpected."
+            ),
+        )
     notify(Notification.Kind.REFUND, order, slip)
     return slip
 

@@ -17,6 +17,42 @@ class HealthCheckMiddleware:
         return self.get_response(request)
 
 
+class NoCachePrivateMiddleware:
+    """
+    Adds Cache-Control: no-store, private to responses for authenticated users.
+    Prevents browsers and shared caches from storing private order and account pages.
+    """
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        if request.user.is_authenticated:
+            response["Cache-Control"] = "no-store, private"
+        return response
+
+class ServerHeaderMiddleware:
+    """
+    Removes the Server header from every response.
+
+    Gunicorn sets 'Server: gunicorn' and has no built-in flag to suppress it.
+    Removing it here means visitors see no software name at all, which is the
+    least information we can expose. The header is not required by HTTP.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        response.headers.pop("Server", None)
+        response.headers.setdefault(
+            "Permissions-Policy",
+            "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
+        )
+        return response
+
+
 class SingleSessionMiddleware:
     """
     Enforces one active session for the owner. On every authenticated request, the

@@ -23,6 +23,18 @@ Render's and GitHub's settings pages (and your password manager).
    - **Pooled** (the host contains `-pooler`): for the app → Render's `DATABASE_URL`.
    - **Direct** (turn "Connection pooling" off): for backups → GitHub's `BACKUP_DATABASE_URL`.
    Both must end with `?sslmode=require`.
+4. **Restrict the app role's database permissions** (run once via the Neon SQL editor or psql).
+   By default Neon gives the app role full ownership. Limit it to only the operations the app needs:
+   ```sql
+   -- Replace 'laundryhouse' with your Neon role name if different.
+   -- Revoke the ability to drop tables, create new ones, or alter schema.
+   REVOKE CREATE ON SCHEMA public FROM laundryhouse;
+   -- The app only needs to read and write rows, not change structure.
+   -- (Django migrations run as a superuser during deploy, not as the app role.)
+   ```
+   On Neon's free plan the role is also the database owner, which limits how far this can be
+   restricted without creating a second role. The important protection is already in place:
+   the append-only DB triggers block DELETE/UPDATE on financial tables even for the owner role.
 
 ## 2. Email: Brevo
 
@@ -92,6 +104,24 @@ On the Diagnostics page, click **Send me a test email**. Check your inbox and sp
 
 Follow [BACKUPS.md](BACKUPS.md). Don't skip this: until it's done, there is no copy of the shop's records.
 
+## 9. Protect backups from deletion (Backblaze B2 Object Lock)
+
+By default the backup key can delete files. Enable Object Lock so backups cannot be deleted even
+if the key is compromised:
+1. In Backblaze B2 → your bucket → **Bucket Settings** → enable **Object Lock**.
+2. Set the default retention: **Compliance mode**, **30 days**. This matches the backup rotation period.
+3. The nightly workflow uploads new files; Object Lock prevents deletion of files within their
+   retention window, so an attacker with the key cannot wipe history.
+
+## 10. Protect the main branch (GitHub)
+
+Prevent a direct push to `main` from deploying broken or untested code:
+1. GitHub → the repository → **Settings → Branches → Add branch protection rule**.
+2. Branch name pattern: `main`.
+3. Enable: **Require status checks to pass before merging** (select the test/build workflow once it exists).
+4. Enable: **Do not allow bypassing the above settings**.
+This means every change must go through a pull request and pass CI before it reaches production.
+
 ---
 
 ## Free-plan limits to keep in mind
@@ -100,4 +130,8 @@ Follow [BACKUPS.md](BACKUPS.md). Don't skip this: until it's done, there is no c
 - **Neon compute:** 100 hours a month of active database time. A normal shop day uses a few hours; the
   health check deliberately doesn't touch the database, so it can sleep at night.
 - **Bandwidth:** Render free gives 5 GB/month, far more than this app needs.
+- **Brevo email:** the free plan sends 300 emails per day. Each customer registration, password reset,
+  payment receipt, and notification counts as one email. On a busy day this limit can be reached.
+  If emails stop sending, check the Brevo dashboard. Upgrading to Brevo's Starter plan (about $9/month)
+  removes the daily cap.
 - Free plans can change. Everything here can move to paid plans or another host without code changes.

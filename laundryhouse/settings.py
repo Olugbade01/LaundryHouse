@@ -65,6 +65,7 @@ AUTH_USER_MODEL = "accounts.User"
 
 MIDDLEWARE = [
     "apps.core.middleware.HealthCheckMiddleware",  # first: /healthz needs nothing else
+    "apps.core.middleware.ServerHeaderMiddleware",  # remove Server: gunicorn before anything else touches the response
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.csp.ContentSecurityPolicyMiddleware",
     # Serves CSS/JS/images efficiently in production (no separate file server needed).
@@ -77,6 +78,8 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     # Enforces a single active session for the owner.
     "apps.core.middleware.SingleSessionMiddleware",
+    # Adds Cache-Control: no-store, private for authenticated users.
+    "apps.core.middleware.NoCachePrivateMiddleware",
     # Must be last: blocks locked-out logins.
     "axes.middleware.AxesMiddleware",
 ]
@@ -146,6 +149,13 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+
+# Argon2 is the strongest available hasher. Install argon2-cffi (already a transitive dep via social-auth).
+# Existing PBKDF2 passwords are re-hashed to Argon2 automatically on the user's next login.
+PASSWORD_HASHERS = [
+    "django.contrib.auth.hashers.Argon2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2PasswordHasher",  # for existing passwords
 ]
 
 # Tests only: a fast password hasher (the real one is slow on purpose).
@@ -266,6 +276,7 @@ SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", default=0 if DEBUG else 60 
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "same-origin"
 X_FRAME_OPTIONS = "DENY"
+SECURE_PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
 # HSTS for subdomains/preload is only right on our own domain (not on *.onrender.com, which we
 # don't control). Revisit when a custom domain is added.
 SILENCED_SYSTEM_CHECKS = ["security.W005", "security.W021"]

@@ -102,6 +102,8 @@ class PasswordResetConfirmView(auth_views.PasswordResetConfirmView):
             user.email_verified_at = timezone.now()
             user.save(update_fields=["email_verified_at"])
         record("auth.password_reset", actor=user, obj=user, request=self.request)
+        from django.db import transaction as _tx
+        _tx.on_commit(lambda: services.send_security_alert(user, "password_reset"))
         return response
 
 

@@ -10,6 +10,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.accounts import linking
@@ -278,3 +279,30 @@ def place_order(request):
         "services": Service.objects.filter(is_active=True).order_by("display_order", "name"),
         "available_map": available_map,
     })
+
+
+# ---------- Session management ----------
+
+@login_required
+@require_POST
+def logout_all_sessions(request):
+    """Sign the user out of every device by deleting all their sessions."""
+    from django.contrib.auth import logout
+    from django.contrib.sessions.models import Session
+    from apps.audit.services import record
+
+    user = request.user
+    # Delete all sessions that belong to this user. We find them by decoding each one
+    # (expensive but rare — users don't do this often).
+    all_sessions = Session.objects.filter(expire_date__gt=timezone.now())
+    for session in all_sessions:
+        try:
+            data = session.get_decoded()
+        except Exception:
+            continue
+        if str(data.get("_auth_user_id")) == str(user.pk):
+            session.delete()
+    record("account.logout_all", actor=user, obj=user, request=request)
+    logout(request)
+    messages.success(request, "You have been signed out of all devices.")
+    return redirect("login")

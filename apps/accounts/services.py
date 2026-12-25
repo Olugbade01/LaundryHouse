@@ -93,7 +93,55 @@ def update_my_details(user, *, full_name, phone, request=None):
     changed = {k: [old[k], new[k]] for k in old if old[k] != new[k]}
     if changed:
         record("account.details_changed", actor=user, obj=user, details=changed, request=request)
+    if "phone" in changed:
+        from django.db import transaction as _tx
+        _tx.on_commit(lambda: send_security_alert(user, "phone_changed"))
     return user
+
+
+def send_security_alert(user, event: str):
+    """
+    Email the user when something security-sensitive changes on their account.
+    `event` is one of: 'password_reset', 'phone_changed', 'email_changed'.
+    Failures are logged but never raise — a broken email provider must not block
+    the underlying action.
+    """
+    import logging
+    log = logging.getLogger(__name__)
+    subjects = {
+        "password_reset": f"Your {settings.BUSINESS_NAME} password was changed",
+        "phone_changed": f"Your {settings.BUSINESS_NAME} phone number was updated",
+        "email_changed": f"Your {settings.BUSINESS_NAME} email address was updated",
+    }
+    bodies = {
+        "password_reset": (
+            f"Hello {user.full_name},\n\n"
+            f"Your password for {settings.BUSINESS_NAME} was just changed.\n\n"
+            "If you made this change, you can ignore this message.\n"
+            "If you did not change your password, contact us immediately.\n\n"
+            f"{settings.BUSINESS_NAME}"
+        ),
+        "phone_changed": (
+            f"Hello {user.full_name},\n\n"
+            f"Your phone number on {settings.BUSINESS_NAME} was just updated.\n\n"
+            "If you made this change, you can ignore this message.\n"
+            "If you did not make this change, contact us immediately.\n\n"
+            f"{settings.BUSINESS_NAME}"
+        ),
+        "email_changed": (
+            f"Hello {user.full_name},\n\n"
+            f"Your email address on {settings.BUSINESS_NAME} was just updated.\n\n"
+            "If you made this change, you can ignore this message.\n"
+            "If you did not make this change, contact us immediately.\n\n"
+            f"{settings.BUSINESS_NAME}"
+        ),
+    }
+    subject = subjects.get(event, f"Security notice from {settings.BUSINESS_NAME}")
+    body = bodies.get(event, f"A security-relevant change was made to your account on {settings.BUSINESS_NAME}.")
+    try:
+        send_mail(subject, body, None, [user.email])
+    except Exception:
+        log.exception("Security alert email failed for user %s event %s", user.pk, event)
 
 
 # ---------- WhatsApp OTP (staff and owner login) ----------

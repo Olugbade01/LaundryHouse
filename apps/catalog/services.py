@@ -131,6 +131,19 @@ def set_price(user, *, item_type, service, price, reason="", request=None):
     record("price.change", actor=user, obj=row,
            details={"item_type": item_type.name, "service": service.name, "old": str(old_price),
                     "new": str(new_price), "reason": reason}, request=request)
+    from apps.audit.alerts import alert_owner
+    alert_owner(
+        subject="Price changed",
+        body=(
+            f"A price was changed by {user.full_name}.\n\n"
+            f"Service: {service.name}\n"
+            f"Item type: {item_type.name}\n"
+            f"Old price: {old_price}\n"
+            f"New price: {new_price}\n"
+            f"Reason: {reason or '(none given)'}\n\n"
+            "Check the price list if this was unexpected."
+        ),
+    )
     return row
 
 
