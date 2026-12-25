@@ -79,7 +79,7 @@ jobs:
           # Includes the count of append-only triggers that protect financial records.
           diff -u counts.expected counts.restored && echo "Row counts and protections match the live database at backup time"
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version-file: .python-version
 
